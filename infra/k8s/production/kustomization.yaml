@@ -82,7 +82,7 @@ images:
 - name: postgres
   newName: docker.io/library/postgres
   newTag: 16-alpine
-- digest: sha256:92ff3bf97e6a08370d1d638c4d8fabd172429a9a7e64ea7cddab571b81f638c1
+- digest: sha256:5ece6a3b398eb74e1cd47d24de5877d58c950c311bdd45aac477cba1654c7f07
   name: pravara-admin
   newName: ghcr.io/madfam-org/pravara-admin
 - digest: sha256:df2c569712f26429c4abe93f993a4c8340d0620284c46351fa1f305e77f9470a
