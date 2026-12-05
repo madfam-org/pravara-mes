@@ -1156,6 +1156,13 @@ definitions:
       total:
         type: integer
     type: object
+  internal_api.LowStockCountResponse:
+    properties:
+      total:
+        type: integer
+    required:
+    - total
+    type: object
   internal_api.MaterialDetail:
     properties:
       active:
@@ -2951,6 +2958,40 @@ paths:
       security:
       - BearerAuth: []
       summary: Record a counted material
+      tags:
+      - inventory
+  /inventory/low-stock/count:
+    get:
+      description: Counts items with a positive reorder point whose available quantity
+        is at or below it in the authenticated tenant.
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/internal_api.LowStockCountResponse'
+        "401":
+          description: authentication required
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "403":
+          description: operator inventory access required
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "500":
+          description: could not count low-stock inventory
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+      security:
+      - BearerAuth: []
+      summary: Count actionable low-stock inventory items
       tags:
       - inventory
   /inventory/materials:

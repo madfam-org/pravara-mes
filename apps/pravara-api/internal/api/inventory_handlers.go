@@ -482,6 +482,37 @@ func (h *InventoryHandler) GetLowStock(c *gin.Context) {
 	})
 }
 
+// LowStockCountResponse describes the aggregate in the operator's tenant.
+type LowStockCountResponse struct {
+	Total int64 `json:"total" binding:"required"`
+}
+
+// GetLowStockCount returns the operator queue size without inventory details.
+//
+// @Summary Count actionable low-stock inventory items
+// @Description Counts items with a positive reorder point whose available quantity is at or below it in the authenticated tenant.
+// @Tags inventory
+// @Produce json
+// @Security BearerAuth
+// @Success 200 {object} LowStockCountResponse
+// @Failure 401 {object} map[string]string "authentication required"
+// @Failure 403 {object} map[string]string "operator inventory access required"
+// @Failure 500 {object} map[string]string "could not count low-stock inventory"
+// @Router /inventory/low-stock/count [get]
+func (h *InventoryHandler) GetLowStockCount(c *gin.Context) {
+	c.Header("Cache-Control", "private, no-store")
+	total, err := h.inventoryRepo.CountLowStock(c.Request.Context())
+	if err != nil {
+		h.log.WithError(err).Error("Failed to count low stock items")
+		c.JSON(http.StatusInternalServerError, gin.H{
+			"error":   "internal_error",
+			"message": "Failed to count low stock items",
+		})
+		return
+	}
+	c.JSON(http.StatusOK, LowStockCountResponse{Total: total})
+}
+
 // ForgeSightWebhook accepts ForgeSight events as reference data only.
 //
 // ForgeSight is market intelligence: its prices are benchmarks, not this

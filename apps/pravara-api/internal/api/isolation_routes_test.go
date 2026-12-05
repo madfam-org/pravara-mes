@@ -3,6 +3,7 @@ package api_test
 import (
 	"fmt"
 	"net/http"
+	"net/http/httptest"
 	"strings"
 	"testing"
 
@@ -32,6 +33,47 @@ type call struct {
 }
 
 const pwned = "pwned-by-tenant-b"
+
+func TestTenantIsolationLowStockCount(t *testing.T) {
+	r := newIsolationRig(t)
+	const path = "/v1/inventory/low-stock/count"
+	seed := func(f tenantFixture, onHand, reserved, reorder int) uuid.UUID {
+		id := uuid.New()
+		r.seed(f.ID, `INSERT INTO inventory_items
+			(id, tenant_id, sku, name, quantity_on_hand, quantity_reserved, reorder_point)
+			VALUES ($1, $2, $3, 'Synthetic stock item', $4, $5, $6)`,
+			id, f.ID, id.String(), onHand, reserved, reorder)
+		return id
+	}
+	count := func(f tenantFixture, url string, want int) {
+		req := httptest.NewRequest(http.MethodGet, url, nil)
+		req.Header.Set("Authorization", "Bearer "+f.Token)
+		w := httptest.NewRecorder()
+		r.router.ServeHTTP(w, req)
+		require.Equal(t, http.StatusOK, w.Code, w.Body.String())
+		require.JSONEq(t, fmt.Sprintf(`{"total":%d}`, want), w.Body.String())
+		require.Equal(t, "private, no-store", w.Header().Get("Cache-Control"))
+	}
+
+	low := seed(r.A, 1, 0, 10)
+	seed(r.A, 12, 2, 10) // Reservations put this item exactly at its threshold.
+	seed(r.A, 0, 0, 0)   // Disabled reorder point.
+	seed(r.A, 11, 0, 10) // Sufficient stock.
+	count(r.A, path, 2)
+	count(r.B, path+"?tenant_id="+r.A.ID.String(), 0)
+
+	seed(r.B, 2, 0, 5)
+	count(r.B, path, 1)
+	count(r.A, path, 2)
+	list := r.do(r.A, http.MethodGet, "/v1/inventory/low-stock", nil)
+	require.Equal(t, http.StatusOK, list.Code)
+	require.Contains(t, string(list.Body), `"total":2`)
+
+	r.seed(r.A.ID, `UPDATE inventory_items SET quantity_on_hand = 11 WHERE id = $1`, low)
+	count(r.A, path, 1)
+	count(r.B, path, 1)
+	require.Equal(t, http.StatusUnauthorized, r.doWith(nil, http.MethodGet, path, nil).Code)
+}
 
 func (r *isolationRig) aMachine() string {
 	return r.createID(r.A, "/v1/machines", map[string]any{

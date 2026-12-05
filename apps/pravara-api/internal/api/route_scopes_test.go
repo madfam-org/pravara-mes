@@ -184,6 +184,7 @@ func inventoryScopeRouter(caller middleware.Caller) *gin.Engine {
 	inventory.GET("", ok)
 	inventory.POST("", ok)
 	inventory.GET("/low-stock", ok)
+	inventory.GET("/low-stock/count", ok)
 	inventory.GET("/:id", ok)
 	inventory.PATCH("/:id", ok)
 	inventory.POST("/:id/adjust", ok)
@@ -197,6 +198,7 @@ func TestMachineInventoryAccessIsReadOnly(t *testing.T) {
 	routes := registeredV1Routes(t)
 	for _, key := range []string{
 		"GET /v1/inventory", "POST /v1/inventory", "GET /v1/inventory/low-stock",
+		"GET /v1/inventory/low-stock/count",
 		"GET /v1/inventory/:id", "PATCH /v1/inventory/:id", "POST /v1/inventory/:id/adjust",
 	} {
 		require.True(t, routes[key], "%s is not registered; update inventoryScopeRouter", key)
@@ -247,5 +249,18 @@ func TestMachineInventoryAccessIsReadOnly(t *testing.T) {
 	} {
 		assert.Equal(t, http.StatusForbidden, serve(caller, http.MethodGet, "/v1/inventory"), "%v: GET /v1/inventory", caller.Scopes)
 	}
-	assert.Equal(t, http.StatusForbidden, serve(machine(middleware.ScopeRead), http.MethodGet, "/v1/inventory/low-stock"))
+	for _, path := range []string{"/v1/inventory/low-stock", "/v1/inventory/low-stock/count"} {
+		for _, caller := range []middleware.Caller{
+			machine(middleware.MachineScopes...),
+			apiKey(namedKeyScopes...),
+		} {
+			assert.Equal(t, http.StatusForbidden, serve(caller, http.MethodGet, path), "%s %s", caller.Kind, path)
+		}
+		for _, caller := range []middleware.Caller{
+			{Kind: middleware.CallerUser},
+			apiKey(middleware.ScopeWildcard),
+		} {
+			assert.Equal(t, http.StatusOK, serve(caller, http.MethodGet, path), "%s %s", caller.Kind, path)
+		}
+	}
 }

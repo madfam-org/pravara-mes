@@ -1319,6 +1319,58 @@
                 }
             }
         },
+        "/inventory/low-stock/count": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Counts items with a positive reorder point whose available quantity is at or below it in the authenticated tenant.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "inventory"
+                ],
+                "summary": "Count actionable low-stock inventory items",
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.LowStockCountResponse"
+                        }
+                    },
+                    "401": {
+                        "description": "authentication required",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "string"
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "operator inventory access required",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "string"
+                            }
+                        }
+                    },
+                    "500": {
+                        "description": "could not count low-stock inventory",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "string"
+                            }
+                        }
+                    }
+                }
+            }
+        },
         "/inventory/materials": {
             "get": {
                 "security": [
@@ -8574,6 +8626,17 @@
                 "offset": {
                     "type": "integer"
                 },
+                "total": {
+                    "type": "integer"
+                }
+            }
+        },
+        "internal_api.LowStockCountResponse": {
+            "type": "object",
+            "required": [
+                "total"
+            ],
+            "properties": {
                 "total": {
                     "type": "integer"
                 }

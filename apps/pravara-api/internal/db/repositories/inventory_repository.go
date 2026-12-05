@@ -370,6 +370,9 @@ func (r *InventoryRepository) AdjustQuantity(ctx context.Context, itemID uuid.UU
 	})
 }
 
+// The operator queue and its count use the same actionable reorder predicate.
+const actionableLowStock = "(quantity_on_hand - quantity_reserved) <= reorder_point AND reorder_point > 0"
+
 // GetLowStock retrieves inventory items where available stock is at or below the reorder point.
 func (r *InventoryRepository) GetLowStock(ctx context.Context) ([]InventoryItem, error) {
 	query := `
@@ -379,8 +382,7 @@ func (r *InventoryRepository) GetLowStock(ctx context.Context) ([]InventoryItem,
 		       currency, metadata, created_at, updated_at, material_id,
 		       (SELECT m.code FROM material_registry m WHERE m.id = inventory_items.material_id)
 		FROM inventory_items
-		WHERE (quantity_on_hand - quantity_reserved) <= reorder_point
-		  AND reorder_point > 0 AND ` + tenantMatch + `
+		WHERE ` + actionableLowStock + ` AND ` + tenantMatch + `
 		ORDER BY (quantity_on_hand - quantity_reserved) / NULLIF(reorder_point, 0) ASC
 	`
 
@@ -400,6 +402,16 @@ func (r *InventoryRepository) GetLowStock(ctx context.Context) ([]InventoryItem,
 	}
 
 	return items, nil
+}
+
+// CountLowStock counts actionable items within the current tenant transaction.
+func (r *InventoryRepository) CountLowStock(ctx context.Context) (int64, error) {
+	const query = `SELECT COUNT(*) FROM inventory_items WHERE ` + actionableLowStock + ` AND ` + tenantMatch
+	var total int64
+	if err := r.db.QueryRowContext(ctx, query).Scan(&total); err != nil {
+		return 0, fmt.Errorf("failed to count low stock items: %w", err)
+	}
+	return total, nil
 }
 
 // ListTransactions retrieves inventory transactions for a specific item,
