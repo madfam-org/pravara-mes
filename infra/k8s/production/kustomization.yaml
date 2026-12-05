@@ -82,7 +82,7 @@ images:
 - name: postgres
   newName: docker.io/library/postgres
   newTag: 16-alpine
-- digest: sha256:0f64577859a53a36403a3d0ca66f49d37afb8824b7e76f120e0f4e9a7831299b
+- digest: sha256:92ff3bf97e6a08370d1d638c4d8fabd172429a9a7e64ea7cddab571b81f638c1
   name: pravara-admin
   newName: ghcr.io/madfam-org/pravara-admin
 - digest: sha256:ce749ece01bec28a16ae02cf3a5fbf40749b74c7ac003032202e87bce5960e36
@@ -94,7 +94,7 @@ images:
 - digest: sha256:7c400a26b5aac41a5c5e1935c64162312d310ae04543e943a2d53a49fa7c8d37
   name: pravara-landing
   newName: ghcr.io/madfam-org/pravara-landing
-- digest: sha256:d0664238c7a9c45d4552ef9da82f6dd13bbc9ac4c0b327a6eb73acae2a3c9f23
+- digest: sha256:32d3db379b46cdd54450bb7a4b38ec06862a345a24535875bc508cd1be3108fa
   name: pravara-ui
   newName: ghcr.io/madfam-org/pravara-ui
 - name: redis
