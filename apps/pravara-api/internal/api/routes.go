@@ -404,6 +404,7 @@ func RegisterRoutesAll(router *gin.Engine, database *db.DB, cfg *config.Config, 
 			inventory.GET("", inventoryHandler.ListItems)
 			inventory.POST("", inventoryHandler.CreateItem)
 			inventory.GET("/low-stock", inventoryHandler.GetLowStock)
+			inventory.GET("/low-stock/count", inventoryHandler.GetLowStockCount)
 			// RFC 0058 writes: people with an inventory role only
 			// (middleware.RequireInventoryWriter); reads stay open to the tenant.
 			invWrite := middleware.RequireInventoryWriter()

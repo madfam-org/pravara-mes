@@ -86,6 +86,7 @@ families (`/v1/jobs`, `/v1/inventory`, `/v1/tasks/:id/consumption`,
 | `GET /v1/jobs/consumption` | COVERED by `mes_job_consumption` |
 | `GET /v1/inventory`, `GET /v1/inventory/:id` | COVERED by `mes_inventory_levels` |
 | `GET /v1/inventory/low-stock` | EXEMPTED: reorder alerting, not a cost input |
+| `GET /v1/inventory/low-stock/count` | EXEMPTED: operator reorder queue count |
 | `POST /v1/inventory`, `PATCH /v1/inventory/:id` | EXEMPTED: writes, people only |
 | `POST /v1/inventory/:id/adjust` | EXEMPTED: manual adjust moves stock |
 | `POST /v1/tasks/:id/consumption` | EXEMPTED: an operator actual moves stock |

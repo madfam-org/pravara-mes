@@ -119,6 +119,9 @@ func MCPCoverage() map[string]MCPRouteCoverage {
 		k(post, "/v1/inventory/:id/adjust"): exempt("manual adjust: moves stock; people only"),
 		k(get, "/v1/jobs/consumption/coverage"): exempt("a data-quality gate over the same rows; " +
 			"each mes_job_consumption row carries its registry_code"),
+
+		k(get, "/v1/inventory/low-stock/count"): exempt("operator reorder queue count; the cost ledger uses mes_inventory_levels"),
+
 		// RFC 0058 wave 1 (docs/operations/inventory.md). Reads stay on HTTP
 		// until the cost ledger's wave 2 needs them over MCP (ROADMAP item 22).
 		k(get, "/v1/inventory/materials"): exempt("registry reference data; its codes reach the ledger as " +

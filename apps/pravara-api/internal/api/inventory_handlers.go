@@ -482,6 +482,21 @@ func (h *InventoryHandler) GetLowStock(c *gin.Context) {
 	})
 }
 
+// GetLowStockCount returns the operator queue size without inventory details.
+func (h *InventoryHandler) GetLowStockCount(c *gin.Context) {
+	c.Header("Cache-Control", "private, no-store")
+	total, err := h.inventoryRepo.CountLowStock(c.Request.Context())
+	if err != nil {
+		h.log.WithError(err).Error("Failed to count low stock items")
+		c.JSON(http.StatusInternalServerError, gin.H{
+			"error":   "internal_error",
+			"message": "Failed to count low stock items",
+		})
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"total": total})
+}
+
 // ForgeSightWebhook accepts ForgeSight events as reference data only.
 //
 // ForgeSight is market intelligence: its prices are benchmarks, not this
