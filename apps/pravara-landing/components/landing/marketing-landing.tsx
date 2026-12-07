@@ -1,7 +1,10 @@
 // Top-level composition for mes.madfam.io. Section flow follows the
 // conversion funnel:
 //   Hero → LogoBar → ProblemStatement → PersonaCards → HowItWorks →
-//   FeatureGrid → TrustBar → Pricing → CtaSection → Footer.
+//   FeatureGrid → TrustBar → Pricing → CtaSection → EcosystemOffer → Footer.
+//
+// EcosystemOffer is the one owner-ruled offer from another MADFAM product
+// (RFC 0079 placement L-11), after Pravara's own ask.
 //
 // The StickyCta floats above the main content and only appears between
 // leaving the hero and entering #demo (see sticky-cta.tsx).
@@ -20,6 +23,7 @@ import { FeatureGrid } from "./feature-grid";
 import { TrustBar } from "./trust-bar";
 import { Pricing } from "./pricing";
 import { CtaSection } from "./cta-section";
+import { EcosystemOffer } from "./ecosystem-offer";
 import { LandingFooter } from "./footer";
 import { LandingNav } from "./nav";
 import { StickyCta } from "./sticky-cta";
@@ -52,6 +56,7 @@ export function MarketingLanding() {
         <Pricing />
       </Reveal>
       <CtaSection />
+      <EcosystemOffer />
       <LandingFooter />
     </main>
   );

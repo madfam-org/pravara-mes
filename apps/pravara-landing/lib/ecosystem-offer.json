@@ -1,0 +1,17 @@
+{
+  "$comment": "The one ecosystem offer this landing carries (RFC 0079 placement L-11, owner ruling 2026-12-06). Worded as a separate product: Cotiza → Pravara order intake is built but switched off, so the offer never claims an integration. Changing the offer, its wording, its link, its paths or its review date is a product decision that needs a new owner ruling. components/__tests__/ecosystem-offer-surfaces.test.ts pins every field; internal-devops' landing-placement drift check compares this file with the approved list.",
+  "placementId": "rfc0079-l11-pravara-cotiza-business",
+  "offer": "cotiza__business",
+  "decisionRecord": "madfam-org/internal-devops:decisions/2026-12-06-offer-relations-r0-owner-rulings.md",
+  "reviewBy": "2027-03-06",
+  "paths": ["/"],
+  "lang": "es-MX",
+  "wording": {
+    "name": "Cotiza Business",
+    "text": "convierte archivos CAD en cotizaciones de impresión 3D, CNC y corte láser, listas para enviar a tus clientes. Es otro producto de MADFAM y se contrata por separado.",
+    "linkLabel": "Conoce Cotiza Business",
+    "newTabNote": "(se abre en una pestaña nueva)",
+    "regionLabel": "Otro producto de MADFAM"
+  },
+  "href": "https://cotiza.studio/pricing?utm_source=mes.madfam.io&utm_medium=ecosystem&utm_campaign=banner&utm_content=rfc0079-l11-pravara-cotiza-business"
+}
