@@ -91,7 +91,7 @@ images:
 - digest: sha256:a6653a0c7e4ecc5a857e2bbac9e5ac89031db434a3f822690b84fa87ef55b728
   name: pravara-gateway
   newName: ghcr.io/madfam-org/pravara-gateway
-- digest: sha256:97c3382f7fd8e88c676d093af080740a3cfb117370a366143578352d6306beca
+- digest: sha256:886b9c832b1d59c3d3cd8c7bd541a545baafab8420058dbba7e4dcfcf81e70d7
   name: pravara-landing
   newName: ghcr.io/madfam-org/pravara-landing
 - digest: sha256:32d3db379b46cdd54450bb7a4b38ec06862a345a24535875bc508cd1be3108fa
