@@ -107,6 +107,9 @@ func MachineRouteScopes() mw.RouteScopes {
 		k(get, "/v1/dispatches/:id/artifacts/:kind"): jobs,
 		// --- end fabrication dispatch ---
 
+		// A tenant job clock uses the same read policy as dispatch detail.
+		k(get, "/v1/jobs/:kind/:id/actuals"): jobsRead,
+
 		// Job consumption reads for downstream cost ledgers (quantities only).
 		// pravara-cogs:read is the cost ledger's scope (RFC 0051 M2): the
 		// same read the MCP tool mes_job_consumption serves, so a COGS client
