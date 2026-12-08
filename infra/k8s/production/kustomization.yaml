@@ -85,7 +85,7 @@ images:
 - digest: sha256:5ece6a3b398eb74e1cd47d24de5877d58c950c311bdd45aac477cba1654c7f07
   name: pravara-admin
   newName: ghcr.io/madfam-org/pravara-admin
-- digest: sha256:df2c569712f26429c4abe93f993a4c8340d0620284c46351fa1f305e77f9470a
+- digest: sha256:3a3d9661f061be10d8cbffd649b867e559c629ce0b3c40e85d5adede960f59d6
   name: pravara-api
   newName: ghcr.io/madfam-org/pravara-api
 - digest: sha256:a6653a0c7e4ecc5a857e2bbac9e5ac89031db434a3f822690b84fa87ef55b728
