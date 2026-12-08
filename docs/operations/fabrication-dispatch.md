@@ -94,6 +94,10 @@ node de-duplicates). Before start_job the reserved machine is evaluated again;
 if it no longer qualifies, the reservation is released and the dispatch
 matches again (the render is reused).
 
+The edge sends `Job/Id` with each `Job/Status` update so the host can
+bind that report to the same device's open command. The status timestamp
+comes from the edge's observation of the device.
+
 The completion must name the dispatched command **and** machine; otherwise
 the dispatch fails visibly and no passport is written. The manufacturing
 record is append-only. Passport deliveries are rows of `passport_outbox`;
