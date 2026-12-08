@@ -541,6 +541,7 @@ func (e *Engine) Tick(ctx context.Context) {
 func decodeMetrics(p *pb.Payload, device string, aliases *sparkplug.AliasTable) (map[sparkplug.MetricName]any, map[sparkplug.MetricName]time.Time, error) {
 	values := map[sparkplug.MetricName]any{}
 	times := map[sparkplug.MetricName]time.Time{}
+	var jobIDs, lifecycleObservations int
 	for _, m := range p.GetMetrics() {
 		name := sparkplug.MetricName(m.GetName())
 		dt := pb.DataType(m.GetDatatype())
@@ -562,10 +563,23 @@ func decodeMetrics(p *pb.Payload, device string, aliases *sparkplug.AliasTable) 
 		if err != nil {
 			return nil, nil, err
 		}
+		switch name {
+		case sparkplug.MetricJobID:
+			jobIDs++
+		case sparkplug.MetricJobLifecycleObservation:
+			lifecycleObservations++
+		}
 		values[name] = v
 		if m.Timestamp != nil {
 			times[name] = time.UnixMilli(int64(m.GetTimestamp())).UTC()
 		}
+	}
+	// An observation is evidence only when the raw packet has one
+	// unambiguous job ID and observation. Ordinary metrics keep their
+	// existing last-value behavior.
+	if jobIDs != 1 || lifecycleObservations != 1 {
+		delete(values, sparkplug.MetricJobLifecycleObservation)
+		delete(times, sparkplug.MetricJobLifecycleObservation)
 	}
 	return values, times, nil
 }

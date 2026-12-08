@@ -177,3 +177,34 @@ Prometheus metrics available at `/metrics`. Request-scoped metrics include a `te
 
 - `GET /health` - Worker health status
 - `GET /metrics` - Prometheus metrics
+
+#### Historical lifecycle evidence
+
+The optional `Job/LifecycleObservation` string in DDATA must be paired with
+`Job/Id` in the same message. The worker matches the start command, bound job,
+and the command's artifact digest within the registered tenant and machine. It
+requires a recorded send or acknowledgement and uses a dispatch ID only when
+the dispatch matches that exact command, tenant, machine and task. Observations
+leave the command and dispatch state to the existing control path.
+
+The authenticated history endpoint exposes the resulting
+`machine.job_lifecycle_observed` receipts through
+`GET /v1/events?type=machine.job_lifecycle_observed`. The rows are marked
+`delivered` on insert to exclude them from webhook delivery. The existing
+delivered-history retention applies. Archive approved replay evidence within
+that window. Packet receipt time remains separate from the edge observation
+time and elapsed nanoseconds. The clock basis is
+`edge_monotonic_observation`.
+
+An identical observation replay keeps the first durable receipt. Distinct
+bound observations with the same observer and sequence stay available for the
+reader to detect conflicting evidence. Interpret gaps, interruptions and
+conflicts before deriving a closed duration. DBIRTH, ordinary snapshot changes
+and invalid optional metrics do not produce lifecycle receipts.
+
+The worker's PostgreSQL test builds Sparkplug packets in-process and does not
+connect to an MQTT broker or machine. Use a disposable migration-complete
+`PRAVARA_ISOLATION_DB_URL` with the RLS-subject application role. The
+`TestSparkplugLifecyclePG_ExportReplay` case optionally accepts an offline
+array of four metric strings via `PRAVARA_LIFECYCLE_WIRE_PATH` and creates a
+private history-shaped JSON file via `PRAVARA_LIFECYCLE_EXPORT_PATH`.
