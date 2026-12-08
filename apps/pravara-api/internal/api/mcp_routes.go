@@ -104,6 +104,8 @@ func MCPCoverage() map[string]MCPRouteCoverage {
 	covered := func(tool string) MCPRouteCoverage { return MCPRouteCoverage{Tool: tool} }
 	exempt := func(reason string) MCPRouteCoverage { return MCPRouteCoverage{Exempt: reason} }
 	return map[string]MCPRouteCoverage{
+		// Operational clock evidence. Cost inputs stay on mes_job_consumption.
+		k(get, "/v1/jobs/:kind/:id/actuals"): exempt("operational clock evidence; cost quantities come from mes_job_consumption"),
 		// Job consumption.
 		k(get, "/v1/jobs/consumption"):                  covered(MCPToolJobConsumption),
 		k(post, "/v1/tasks/:id/consumption"):            exempt("write: an operator actual moves stock; people only"),

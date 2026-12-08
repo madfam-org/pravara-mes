@@ -31,6 +31,29 @@ task → order item → product (cartridge, mode, parameters, type shell)
 `POST /v1/machines/:id/command`: it ends in `start_job` on a printer.
 Intake clients hold `pravara-mes:jobs` to file orders, not to start machines.
 
+## Job actuals for downstream readers
+
+`GET /v1/jobs/{kind}/{id}/actuals` reads one tenant-scoped job, where
+`kind` is `print_job` or `dispatch` and `id` is a UUID. Use a person's
+Pravara session or a tenant-bound Janua machine token with `pravara-mes:read`
+or `pravara-mes:jobs`. A missing or other-tenant job returns 404. The
+response is private and has these fields.
+
+| Field | Meaning |
+|---|---|
+| `tenantId`, `id`, `kind` | The source tenant and job identity. |
+| `machineId` | The machine bound to the dispatch or the current registry link on a pending, running, or paused print job's printer connection. A terminal print job returns null because the job has no immutable machine association. |
+| `status` | `pending`, `running`, `paused`, `completed`, `failed`, `cancelled`, or `unknown`. Dispatch preparation is pending. Enqueueing a command or waiting for a device report leaves the physical job status unknown. |
+| `startedAt`, `endedAt` | UTC RFC 3339 source fields, or null. A print job supplies its recorded start and its status-specific terminal timestamp. A dispatch supplies a completion observation only when the append-only manufacturing record pins an unambiguous receipt for the same dispatch, command, task and machine. |
+| `reportedRunSeconds` | The print job's stored `actual_time_seconds`, or null. The source does not specify how pauses are counted. Estimates, inferred elapsed time, and command acknowledgement times are excluded. |
+| `clockBasis` | `print_job_record` identifies stored print-job clock evidence, which can include a person's recorded completion. For a verified dispatch receipt, `printer_reported`, `broker_received`, and `server_recorded` identify the clock used, in preference order. `unavailable` means the clock evidence is missing or ambiguous. |
+| `updatedAt` | UTC RFC 3339 timestamp of the stored job snapshot, taking the later manufacturing record timestamp when available. |
+
+The API reports stored evidence. Pravara currently keeps no complete start,
+pause or resume history for dispatches, and the print job's latest status
+cannot reconstruct pause intervals. A dispatch's printer, broker, and server
+timestamps describe when completion was reported, received, or recorded.
+
 ## What each hop reads
 
 **Product.** From the order item's `specifications` first, then the product

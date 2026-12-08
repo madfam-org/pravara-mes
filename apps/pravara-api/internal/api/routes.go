@@ -431,6 +431,14 @@ func RegisterRoutesAll(router *gin.Engine, database *db.DB, cfg *config.Config, 
 			inventory.POST("/:id/adjust", inventoryHandler.AdjustItem)
 		}
 
+		// Job clocks expose recorded machine evidence to downstream readers.
+		actualsHandler := &jobActualsHandler{
+			prints: consumptionRepo, dispatch: repositories.NewDispatchRepository(tdb),
+			passports: repositories.NewPassportRepository(tdb), sources: repositories.NewDispatchSources(tdb),
+			log: log,
+		}
+		v1.GET("/jobs/:kind/:id/actuals", actualsHandler.get)
+
 		// Job consumption (quantities only): consumption_handlers.go
 		v1.GET("/jobs/consumption", consumptionHandler.List)
 		v1.GET("/jobs/consumption/coverage", consumptionHandler.Coverage)
