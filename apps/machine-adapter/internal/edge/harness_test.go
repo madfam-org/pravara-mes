@@ -128,11 +128,21 @@ func startBroker(t *testing.T) *testBroker {
 // kick drops the edge node's connection without a DISCONNECT (network loss).
 func (b *testBroker) kick(t *testing.T, clientID string) {
 	t.Helper()
-	cl, ok := b.server.Clients.Get(clientID)
+	dropBrokerConnection(t, b.server, clientID)
+}
+
+func dropBrokerConnection(t *testing.T, broker *mqtt.Server, clientID string) {
+	t.Helper()
+	cl, ok := broker.Clients.Get(clientID)
 	if !ok {
 		t.Fatalf("client %s not connected", clientID)
 	}
-	cl.Stop(fmt.Errorf("test: connection dropped"))
+	// Leave the broker reader running so its failed socket read triggers
+	// the will. Client.Stop also cancels the reader's open state, which can
+	// make it exit as if the connection had ended cleanly.
+	if err := cl.Net.Conn.Close(); err != nil {
+		t.Fatalf("drop client %s connection: %v", clientID, err)
+	}
 }
 
 // message is one Sparkplug message seen by the host.

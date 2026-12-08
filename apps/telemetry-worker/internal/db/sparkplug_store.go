@@ -295,6 +295,9 @@ func (s *SparkplugStore) DeviceReport(ctx context.Context, n host.EdgeNode, r ho
 		if err != nil {
 			return err
 		}
+		if err := s.captureJobLifecycle(ctx, tx, m, r); err != nil {
+			return err
+		}
 		if r.Birth {
 			out.Resend, err = s.unacknowledged(ctx, tx, tenantID, m.ID)
 		}
