@@ -460,11 +460,7 @@ func TestPrimaryHostAndEdgeNodeEndToEnd(t *testing.T) {
 	}
 
 	// NDEATH: the connection drops; the broker publishes the will.
-	cl, ok := server.Clients.Get("edge-e2e")
-	if !ok {
-		t.Fatal("edge client not connected")
-	}
-	cl.Stop(fmt.Errorf("test: network loss"))
+	dropBrokerConnection(t, server, cfg.ClientID)
 	eventually(t, "NDEATH", func() bool { return count(store.EventLog(), "NDEATH "+testGroup+"/"+testEdge) >= 1 })
 	if store.Online(voronKey) {
 		t.Fatal("NDEATH left the device online")
