@@ -17,7 +17,7 @@
       "surfaces": [
         {
           "kind": "browser",
-          "entry": "https://mes.madfam.io/machines",
+          "entry": "https://mes-app.madfam.io/machines",
           "action": "read",
           "access": "authorized_workspace",
           "observed": "source_reviewed",
@@ -36,7 +36,7 @@
       "surfaces": [
         {
           "kind": "browser",
-          "entry": "https://mes.madfam.io/orders",
+          "entry": "https://mes-app.madfam.io/orders",
           "action": "read",
           "access": "authorized_workspace",
           "observed": "source_reviewed",
@@ -55,7 +55,7 @@
       "surfaces": [
         {
           "kind": "browser",
-          "entry": "https://mes.madfam.io/kanban",
+          "entry": "https://mes-app.madfam.io/kanban",
           "action": "read",
           "access": "authorized_workspace",
           "observed": "source_reviewed",
@@ -74,7 +74,7 @@
       "surfaces": [
         {
           "kind": "browser",
-          "entry": "https://mes.madfam.io/inventory/materials",
+          "entry": "https://mes-app.madfam.io/inventory/materials",
           "action": "read",
           "access": "authorized_workspace",
           "observed": "source_reviewed",
@@ -93,7 +93,7 @@
       "surfaces": [
         {
           "kind": "browser",
-          "entry": "https://mes.madfam.io/genealogy",
+          "entry": "https://mes-app.madfam.io/genealogy",
           "action": "read",
           "access": "authorized_workspace",
           "observed": "source_reviewed",
@@ -112,7 +112,7 @@
       "surfaces": [
         {
           "kind": "browser",
-          "entry": "https://mes.madfam.io/maintenance",
+          "entry": "https://mes-app.madfam.io/maintenance",
           "action": "read",
           "access": "authorized_workspace",
           "observed": "source_reviewed",
@@ -131,7 +131,7 @@
       "surfaces": [
         {
           "kind": "browser",
-          "entry": "https://mes.madfam.io/work-instructions",
+          "entry": "https://mes-app.madfam.io/work-instructions",
           "action": "read",
           "access": "authorized_workspace",
           "observed": "source_reviewed",
@@ -150,7 +150,7 @@
       "surfaces": [
         {
           "kind": "browser",
-          "entry": "https://mes.madfam.io/analytics",
+          "entry": "https://mes-app.madfam.io/analytics",
           "action": "read",
           "access": "authorized_workspace",
           "observed": "source_reviewed",
