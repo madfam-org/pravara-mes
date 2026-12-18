@@ -4,6 +4,8 @@ import React, { useRef, useMemo, useState, useEffect } from 'react';
 import { Canvas, useFrame, useThree } from '@react-three/fiber';
 import { OrbitControls, Grid, Line, Box, Text } from '@react-three/drei';
 import * as THREE from 'three';
+import { useToolCapability } from '@/hooks/useToolCapability';
+import { ViewerUnavailable } from '@/components/visualization/ViewerUnavailable';
 
 interface ExtrusionSegment {
   start: { x: number; y: number; z: number };
@@ -207,11 +209,13 @@ const MaterialDeposition: React.FC<{
 const PrintHead: React.FC<{
   position: { x: number; y: number; z: number };
   isExtruding: boolean;
-}> = ({ position, isExtruding }) => {
+  reducedMotion: boolean;
+}> = ({ position, isExtruding, reducedMotion }) => {
   const meshRef = useRef<THREE.Mesh>(null);
 
   useFrame((state) => {
-    if (meshRef.current && isExtruding) {
+    // Reduced motion keeps the nozzle still; the playback itself is the user's.
+    if (meshRef.current && isExtruding && !reducedMotion) {
       // Add slight vibration when extruding
       meshRef.current.position.y = position.y + Math.sin(state.clock.elapsedTime * 20) * 0.05;
     }
@@ -301,6 +305,13 @@ export const GCodeVisualization: React.FC<GCodeVisualizationProps> = ({
     return () => clearInterval(interval);
   }, [animate, segments, speedMultiplier]);
 
+  // A G-code viewer: 3D is the task, so the scene tier's capability half
+  // decides what it draws (`lib/scene-tier.ts`). `still` says why plainly (the
+  // page's layer and segment controls stay); `lite` draws at pixel ratio 1;
+  // `full` at up to 2x. Reduced motion stops the nozzle's vibration and the
+  // camera's easing; it never hides the view.
+  const capability = useToolCapability();
+
   // Calculate build volume from bounding box
   const buildSize = boundingBox
     ? {
@@ -310,14 +321,25 @@ export const GCodeVisualization: React.FC<GCodeVisualizationProps> = ({
       }
     : { x: 200, y: 200, z: 200 };
 
+  if (capability === null) {
+    return <div className="w-full h-full bg-muted/30" aria-busy="true" />;
+  }
+  if (capability.tier === 'still') {
+    return <ViewerUnavailable reason={capability.reason} />;
+  }
+
   return (
     <div className="w-full h-full">
-      <Canvas camera={{ position: [150, 150, 150], fov: 50 }}>
+      <Canvas
+        camera={{ position: [150, 150, 150], fov: 50 }}
+        dpr={capability.tier === 'lite' ? 1 : [1, 2]}
+      >
         <ambientLight intensity={0.5} />
         <pointLight position={[100, 100, 100]} />
         <pointLight position={[-100, 100, -100]} intensity={0.5} />
 
         <OrbitControls
+          enableDamping={!capability.reducedMotion}
           enablePan
           enableZoom
           enableRotate
@@ -358,7 +380,11 @@ export const GCodeVisualization: React.FC<GCodeVisualizationProps> = ({
 
         {/* Print head */}
         {animate && (
-          <PrintHead position={printHeadPos} isExtruding={isExtruding} />
+          <PrintHead
+            position={printHeadPos}
+            isExtruding={isExtruding}
+            reducedMotion={capability.reducedMotion}
+          />
         )}
 
         {/* Bounding box */}

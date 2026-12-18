@@ -19,6 +19,8 @@ import {
   Stats,
 } from "@react-three/drei";
 import { useControls, folder } from "leva";
+import { useToolCapability } from "@/hooks/useToolCapability";
+import { ViewerUnavailable } from "@/components/visualization/ViewerUnavailable";
 import * as THREE from "three";
 import { useRealtimeConnection } from "@/hooks/useRealtimeConnection";
 import { useTelemetryUpdates } from "@/hooks/useTelemetryUpdates";
@@ -75,13 +77,15 @@ const Machine: React.FC<{
   machine: MachinePosition;
   selected: boolean;
   onSelect: () => void;
-}> = ({ machine, selected, onSelect }) => {
+  reducedMotion: boolean;
+}> = ({ machine, selected, onSelect, reducedMotion }) => {
   const meshRef = useRef<THREE.Mesh>(null);
   const [hovered, setHovered] = useState(false);
 
   // Animate machine when running
   useFrame((state, delta) => {
-    if (meshRef.current && machine.status === "running") {
+    // Reduced motion keeps running machines still; their status color stays.
+    if (meshRef.current && machine.status === "running" && !reducedMotion) {
       // Subtle vibration when running
       meshRef.current.position.y = machine.position[1] + Math.sin(state.clock.elapsedTime * 10) * 0.002;
     }
@@ -186,7 +190,10 @@ const FactoryFloorGrid: React.FC<{ size: [number, number] }> = ({ size }) => {
 };
 
 // Camera controller with presets
-const CameraController: React.FC<{ presets: CameraPreset[] }> = ({ presets }) => {
+const CameraController: React.FC<{ presets: CameraPreset[]; reducedMotion: boolean }> = ({
+  presets,
+  reducedMotion,
+}) => {
   const { camera } = useThree();
   const controlsRef = useRef<any>(null);
 
@@ -210,6 +217,7 @@ const CameraController: React.FC<{ presets: CameraPreset[] }> = ({ presets }) =>
   return (
     <OrbitControls
       ref={controlsRef}
+      enableDamping={!reducedMotion}
       enablePan={true}
       enableZoom={true}
       enableRotate={true}
@@ -306,6 +314,13 @@ export const FactoryFloor3D: React.FC = () => {
     showStats: { value: false, label: "Show Stats" },
   });
 
+  // A digital twin: 3D is the task, so the scene tier's capability half decides
+  // what this view draws (`lib/scene-tier.ts`). `still` says why plainly (the
+  // page's machine panels stay); `lite` draws at pixel ratio 1; `full` at up to
+  // 2x. Reduced motion stops the running machines' vibration and the camera's
+  // easing; it never hides the view.
+  const capability = useToolCapability();
+
   const defaultLayout: FactoryLayout = {
     id: "default",
     name: "Main Factory Floor",
@@ -318,6 +333,13 @@ export const FactoryFloor3D: React.FC = () => {
       { name: "top", position: [0, 25, 0], target: [0, 0, 0] },
     ],
   };
+
+  if (capability === null) {
+    return <div className="w-full h-full bg-muted/30" aria-busy="true" />;
+  }
+  if (capability.tier === "still") {
+    return <ViewerUnavailable reason={capability.reason} />;
+  }
 
   return (
     <div className="w-full h-full relative">
@@ -344,6 +366,7 @@ export const FactoryFloor3D: React.FC = () => {
       {/* Three.js Canvas */}
       <Canvas
         shadows={shadowsEnabled}
+        dpr={capability.tier === "lite" ? 1 : [1, 2]}
         camera={{ position: [15, 10, 15], fov: 60 }}
         gl={{ preserveDrawingBuffer: true, antialias: true }}
       >
@@ -360,7 +383,10 @@ export const FactoryFloor3D: React.FC = () => {
         <Environment preset={environmentPreset as any} background />
 
         {/* Camera controls */}
-        <CameraController presets={defaultLayout.cameraPresets} />
+        <CameraController
+          presets={defaultLayout.cameraPresets}
+          reducedMotion={capability.reducedMotion}
+        />
 
         {/* Gizmo helper */}
         <GizmoHelper alignment="bottom-right" margin={[80, 80]}>
@@ -378,6 +404,7 @@ export const FactoryFloor3D: React.FC = () => {
               machine={machine}
               selected={selectedMachine === machine.id}
               onSelect={() => setSelectedMachine(machine.id)}
+              reducedMotion={capability.reducedMotion}
             />
           ))}
         </Suspense>
