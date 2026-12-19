@@ -20,13 +20,14 @@ const MCPPath = "/mcp"
 
 // mcpInstructions is the initialize instructions text.
 const mcpInstructions = "Pravara MES reads for the cost ledger: per-job consumption quantities (material and machine " +
-	"time) and inventory levels. Quantities only, never money: the cost ledger values consumption. " +
+	"time), inventory levels, and the last physical count's date and totals. Quantities only, never money: " +
+	"the cost ledger values consumption. " +
 	"Every result belongs to the tenant of your token."
 
 // newMCPServer builds the MCP server over the Pravara tools.
 func newMCPServer(cfg config.MCPConfig, log *logrus.Logger, consumption *repositories.JobConsumptionRepository,
-	inventory *repositories.InventoryRepository) (*mcp.Server, error) {
-	tools := &mcpTools{consumption: consumption, inventory: inventory, slugReaders: consumptionSlugReaders()}
+	inventory *repositories.InventoryRepository, counts *repositories.CountRepository) (*mcp.Server, error) {
+	tools := &mcpTools{consumption: consumption, inventory: inventory, counts: counts, slugReaders: consumptionSlugReaders()}
 	return mcp.NewServer(mcp.Config{
 		Name:          "pravara-mes",
 		Title:         "Pravara MES",
@@ -49,11 +50,12 @@ func newMCPServer(cfg config.MCPConfig, log *logrus.Logger, consumption *reposit
 // insufficient_scope; the client's rate → 429; then the JSON-RPC message.
 // API keys are not accepted (they are not Janua tokens).
 func registerMCPRoutes(router *gin.Engine, database *db.DB, verifier *auth.OIDCVerifier, cfg *config.Config,
-	log *logrus.Logger, consumption *repositories.JobConsumptionRepository, inventory *repositories.InventoryRepository) {
+	log *logrus.Logger, consumption *repositories.JobConsumptionRepository, inventory *repositories.InventoryRepository,
+	counts *repositories.CountRepository) {
 	if !cfg.MCP.Enabled {
 		return
 	}
-	server, err := newMCPServer(cfg.MCP, log, consumption, inventory)
+	server, err := newMCPServer(cfg.MCP, log, consumption, inventory, counts)
 	if err != nil {
 		log.WithError(err).Error("Native MCP not mounted: invalid tool set")
 		return
@@ -124,8 +126,10 @@ func MCPCoverage() map[string]MCPRouteCoverage {
 
 		k(get, "/v1/inventory/low-stock/count"): exempt("operator reorder queue count; the cost ledger uses mes_inventory_levels"),
 
-		// RFC 0058 wave 1 (docs/operations/inventory.md). Reads stay on HTTP
-		// until the cost ledger's wave 2 needs them over MCP (ROADMAP item 22).
+		// RFC 0058 wave 1 (docs/operations/inventory.md). Except for the
+		// count totals, reads stay on HTTP until the cost ledger's wave 2
+		// needs them over MCP (ROADMAP item 22).
+		k(get, "/v1/inventory/counts/summary"): covered(MCPToolCountTotals),
 		k(get, "/v1/inventory/materials"): exempt("registry reference data; its codes reach the ledger as " +
 			"item.material_code and as material_code on mes_inventory_levels"),
 		k(get, "/v1/inventory/materials/:id"): exempt("registry reference data (aliases, conversions); " +

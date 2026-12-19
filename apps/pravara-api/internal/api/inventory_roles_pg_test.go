@@ -68,7 +68,7 @@ func TestInventoryWritesNeedAnInventoryRole(t *testing.T) {
 
 	// Reads and the shop-floor report stay open to a plain user.
 	for _, path := range []string{"/v1/inventory/materials", "/v1/inventory/materials/" + mID, "/v1/inventory/receipts",
-		"/v1/inventory/counts", "/v1/inventory/counts/" + countID, "/v1/inventory/conversion-gaps",
+		"/v1/inventory/counts", "/v1/inventory/counts/" + countID, "/v1/inventory/counts/summary", "/v1/inventory/conversion-gaps",
 		"/v1/inventory/materials/unlinked", "/v1/jobs/consumption/coverage"} {
 		assert.Equalf(t, http.StatusOK, r.do(http.MethodGet, path, operator, nil).Code, "GET %s", path)
 	}

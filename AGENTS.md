@@ -96,8 +96,9 @@ Regenerate or repair these files with
   drifted: do not "fix" one side without the owner's decision on which side
   is canonical.
 - **Native MCP.** `POST /mcp` on the API host (RFC 0051), for agents
-  reading the cost ledger's inputs: read tools `mes_job_consumption` and
-  `mes_inventory_levels`, quantities only, no write tools. Janua machine
+  reading the cost ledger's inputs: read tools `mes_job_consumption`,
+  `mes_inventory_levels` and `mes_count_totals` (the last physical count's
+  date and totals), quantities only, no write tools. Janua machine
   tokens (`client_credentials`, audience `pravara-api`, org-bound) with
   scope `pravara-cogs:read`; tenant from the token, as on HTTP. Off unless
   `PRAVARA_MCP_ENABLED=true`, and **only the owner turns it on**: agents

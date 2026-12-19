@@ -151,6 +151,7 @@ func MachineRouteScopes() mw.RouteScopes {
 		k(get, "/v1/inventory/receipts"):           read,
 		k(get, "/v1/inventory/receipts/:id"):       read,
 		k(get, "/v1/inventory/counts"):             read,
+		k(get, "/v1/inventory/counts/summary"):     read,
 		k(get, "/v1/inventory/counts/:id"):         read,
 	}
 }

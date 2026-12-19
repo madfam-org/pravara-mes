@@ -142,6 +142,71 @@ definitions:
       updated_at:
         type: string
     type: object
+  github_com_madfam-org_pravara-mes_apps_pravara-api_internal_db_repositories.CountResultTotals:
+    properties:
+      adjusted:
+        type: integer
+      matched:
+        type: integer
+      needs_conversion:
+        description: Lines that moved no stock yet. A closed line stored without a
+          result counts here.
+        type: integer
+      not_stocked:
+        type: integer
+      superseded:
+        type: integer
+    required:
+    - adjusted
+    - matched
+    - needs_conversion
+    - not_stocked
+    - superseded
+    type: object
+  github_com_madfam-org_pravara-mes_apps_pravara-api_internal_db_repositories.CountTotals:
+    properties:
+      last_closed_count_on:
+        description: 'UTC day the last closed count began: the earliest counted_at
+          of its lines. Null when no closed count has a line.'
+        format: date
+        type: string
+        x-nullable: true
+      last_count_is_opening:
+        description: Whether the last closed count is the opening count. Null when
+          there is none.
+        type: boolean
+        x-nullable: true
+      last_count_lines:
+        $ref: '#/definitions/github_com_madfam-org_pravara-mes_apps_pravara-api_internal_db_repositories.CountResultTotals'
+      last_count_on:
+        description: 'UTC day of the stalest active material: each one''s latest counted_at
+          over closed counts, then the oldest of those. Null when an active material
+          was never counted or none is active.'
+        format: date
+        type: string
+        x-nullable: true
+      materials_never_counted:
+        description: Active materials with no line in any closed count.
+        type: integer
+      materials_without_line:
+        description: Active materials with no line in the last closed count (all of
+          them when there is none).
+        type: integer
+      open_conversion_gaps:
+        type: integer
+      registered_materials:
+        description: Active materials of the registry.
+        type: integer
+    required:
+    - last_closed_count_on
+    - last_count_is_opening
+    - last_count_lines
+    - last_count_on
+    - materials_never_counted
+    - materials_without_line
+    - open_conversion_gaps
+    - registered_materials
+    type: object
   github_com_madfam-org_pravara-mes_apps_pravara-api_internal_db_repositories.GenealogyTree:
     properties:
       bom_items:
@@ -2838,6 +2903,30 @@ paths:
       security:
       - BearerAuth: []
       summary: Open a physical count
+      tags:
+      - inventory
+  /inventory/counts/summary:
+    get:
+      description: 'Totals and dates only, never rows; days are UTC and only closed
+        counts are read. last_count_on is as old as the stalest active material: each
+        one''s latest counted_at, then the oldest of those; null when an active material
+        was never counted or none is active. materials_never_counted counts active
+        materials with no line in any closed count. The last closed count is the one,
+        with at least one line, that was counted last (greatest counted_at of its
+        lines; then closed_at, then id): last_closed_count_on is the day of its earliest
+        counted_at, last_count_is_opening and last_count_lines describe it, and materials_without_line
+        counts active materials with no line in it. registered_materials counts active
+        materials. Same body as the MCP tool mes_count_totals.'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/github_com_madfam-org_pravara-mes_apps_pravara-api_internal_db_repositories.CountTotals'
+      security:
+      - BearerAuth: []
+      summary: Summarize the physical counts
       tags:
       - inventory
   /inventory/counts/{id}:

@@ -152,6 +152,48 @@ func TestMCPInventoryLevelsSchema(t *testing.T) {
 	assert.ElementsMatch(t, inventoryLevelsParams, sortedKeys(props))
 }
 
+// mes_count_totals returns the body of GET /v1/inventory/counts/summary
+// itself: exactly these fields, each described and required by the output
+// schema and published in the OpenAPI document. A new field (an id, a code,
+// a quantity, a note, a person) fails here.
+func TestMCPCountTotalsOutputIsTotalsAndDatesOnly(t *testing.T) {
+	tool := mcpToolsByName()[MCPToolCountTotals]
+	assert.Empty(t, schemaProps(t, tool.InputSchema), "no arguments")
+	top := []string{"last_closed_count_on", "last_count_is_opening", "last_count_lines", "last_count_on",
+		"materials_never_counted", "materials_without_line", "open_conversion_gaps", "registered_materials"}
+	results := []string{"adjusted", "matched", "needs_conversion", "not_stocked", "superseded"}
+
+	raw, err := os.ReadFile("../../../../docs/swagger.json")
+	require.NoError(t, err)
+	var doc struct {
+		Paths       map[string]map[string]any `json:"paths"`
+		Definitions map[string]struct {
+			Required   []string       `json:"required"`
+			Properties map[string]any `json:"properties"`
+		} `json:"definitions"`
+	}
+	require.NoError(t, json.Unmarshal(raw, &doc))
+	require.Contains(t, doc.Paths["/inventory/counts/summary"], "get")
+
+	const defs = "github_com_madfam-org_pravara-mes_apps_pravara-api_internal_db_repositories."
+	for _, tc := range []struct {
+		body   any
+		schema map[string]any
+		def    string
+		fields []string
+	}{
+		{repositories.CountTotals{}, tool.OutputSchema, defs + "CountTotals", top},
+		{repositories.CountResultTotals{}, schemaProps(t, tool.OutputSchema)["last_count_lines"], defs + "CountResultTotals", results},
+	} {
+		assert.Equal(t, tc.fields, sortedKeys(jsonNames(t, tc.body)), tc.def)
+		assert.Equal(t, tc.fields, sortedKeys(schemaProps(t, tc.schema)), tc.def)
+		assert.ElementsMatch(t, tc.fields, tc.schema["required"], tc.def)
+		assert.Equal(t, false, tc.schema["additionalProperties"], tc.def)
+		assert.Equal(t, tc.fields, doc.Definitions[tc.def].Required, tc.def)
+		assert.Equal(t, tc.fields, sortedKeys(doc.Definitions[tc.def].Properties), tc.def)
+	}
+}
+
 func jsonNames(t *testing.T, v any) map[string]bool {
 	t.Helper()
 	out := map[string]bool{}

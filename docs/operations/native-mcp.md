@@ -51,15 +51,16 @@ not open the MCP.
 
 ## Tools
 
-Both tools are read-only (`readOnlyHint: true`). There are no write tools.
+All three tools are read-only (`readOnlyHint: true`). There are no write tools.
 Tool names use an underscore because Claude accepts only tool names matching
-`^[a-zA-Z0-9_-]{1,64}$`. Each tool's `title` carries its RFC 0051 catalog
-name (`mes.job_consumption`, `mes.inventory_levels`).
+`^[a-zA-Z0-9_-]{1,64}$`. Each tool's `title` carries its catalog name
+(`mes.job_consumption`, `mes.inventory_levels`, `mes.count_totals`).
 
 | Tool | Arguments | Returns | Same read as |
 | --- | --- | --- | --- |
 | `mes_job_consumption` | `from`, `to` (RFC 3339, required; `from` inclusive, `to` exclusive), `task_id?`, `order_id?`, `engagement_slug?`, `limit?` (1–1000, default 100), `offset?` | `{data, total, limit, offset}`: per-job material (g, mm, ml, sheet) and machine time (min), with basis, source, disposition, corrections (`supersedes_id`, `superseded_by`), the material's `registry_code` and the order's engagement slug | `GET /v1/jobs/consumption` (same filter parser and repository) |
 | `mes_inventory_levels` | `material_code?` (exact SKU), `limit?` (1–1000, default 100), `offset?` | `{data, total, limit, offset}`: SKU, name, category, unit, on hand, reserved, available, reorder point, and the linked material registry entry (`material_id`, `material_code`) | `GET /v1/inventory` (same repository; `material_code` is the search narrowed to the exact SKU) |
+| `mes_count_totals` | none | `{last_count_on, last_closed_count_on, last_count_is_opening, last_count_lines, registered_materials, materials_never_counted, materials_without_line, open_conversion_gaps}`: how long ago stock was physically counted (`last_count_on` is as old as the stalest active material, `null` while one was never counted) and how the last closed count ended; totals and UTC days, never a row. Definitions: [inventory.md «Count totals»](./inventory.md#count-totals) | `GET /v1/inventory/counts/summary` (same body, same repository method) |
 
 What the tools leave out:
 - `mes_job_consumption` omits `recorded_by` (the id of the person who
@@ -68,6 +69,7 @@ What the tools leave out:
   requirement decides).
 - `mes_inventory_levels` omits `unit_cost`, `currency`, `forgesight_id`,
   `description` and `metadata`.
+- `mes_count_totals` holds no id, code, name, quantity, note or person.
 
 An argument the caller can fix (bad timestamp, unknown argument, limit out
 of range) comes back as a tool result with `isError: true`. An unknown tool
@@ -85,6 +87,7 @@ families (`/v1/jobs`, `/v1/inventory`, `/v1/tasks/:id/consumption`,
 | --- | --- |
 | `GET /v1/jobs/consumption` | COVERED by `mes_job_consumption` |
 | `GET /v1/inventory`, `GET /v1/inventory/:id` | COVERED by `mes_inventory_levels` |
+| `GET /v1/inventory/counts/summary` | COVERED by `mes_count_totals` |
 | `GET /v1/inventory/low-stock` | EXEMPTED: reorder alerting, not a cost input |
 | `GET /v1/inventory/low-stock/count` | EXEMPTED: operator reorder queue count |
 | `POST /v1/inventory`, `PATCH /v1/inventory/:id` | EXEMPTED: writes, people only |
@@ -109,7 +112,9 @@ The drift guard (`mcp_coverage_test.go`) fails CI when:
 - `mes_job_consumption`'s arguments differ from the published OpenAPI
   parameters of `GET /jobs/consumption` (`docs/swagger.json`);
 - a tool returns a field its HTTP route does not, or returns an excluded
-  field.
+  field;
+- `mes_count_totals` gains or loses a field, or differs from its published
+  OpenAPI definition.
 
 ## Audit and limits
 
@@ -150,7 +155,7 @@ All of these belong to the owner or the platform; no agent runs them.
 3. **Turn the switch on.** Set `PRAVARA_MCP_ENABLED=true` in pravara-api's
    environment, either the `pravara-config` ConfigMap or the Enclii-managed
    equivalent. Merging that change is a deploy.
-4. **Smoke test with an agent.** Call `initialize`, then `tools/list` (two
+4. **Smoke test with an agent.** Call `initialize`, then `tools/list` (three
    tools), then `mes_job_consumption` for a closed month. Then check the
    `mcp.call` lines and `pravara_api_mcp_calls_total`.
 

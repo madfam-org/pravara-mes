@@ -88,6 +88,11 @@ func (s *CountService) List(ctx context.Context, status string, limit, offset in
 	return s.counts.List(ctx, status, limit, offset)
 }
 
+// Totals summarizes the tenant's counts, registry and open gaps.
+func (s *CountService) Totals(ctx context.Context) (*repositories.CountTotals, error) {
+	return s.counts.Totals(ctx)
+}
+
 // LineInput is one counted material.
 type LineInput struct {
 	MaterialID      uuid.UUID
