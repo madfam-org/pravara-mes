@@ -4,6 +4,8 @@ import { useRef, useEffect, useState } from 'react';
 import { Canvas, useFrame, useThree } from '@react-three/fiber';
 import { OrbitControls, Grid, Line, Text, Box, Cylinder, Cone, Sphere } from '@react-three/drei';
 import * as THREE from 'three';
+import { useToolCapability } from '@/hooks/useToolCapability';
+import { ViewerUnavailable } from './ViewerUnavailable';
 
 // Tool type definitions
 export type ToolType = '3d_printing' | 'laser' | 'cnc' | 'pen_plotter';
@@ -12,14 +14,16 @@ interface ToolHeadProps {
   toolType: ToolType;
   position: [number, number, number];
   isActive: boolean;
+  reducedMotion?: boolean;
 }
 
 // Tool head visualization component
-function ToolHead({ toolType, position, isActive }: ToolHeadProps) {
+function ToolHead({ toolType, position, isActive, reducedMotion = false }: ToolHeadProps) {
   const meshRef = useRef<THREE.Group>(null);
 
   useFrame((state) => {
-    if (meshRef.current && isActive) {
+    // Reduced motion keeps the tool head still while it is active.
+    if (meshRef.current && isActive && !reducedMotion) {
       // Subtle animation when active
       meshRef.current.rotation.z = Math.sin(state.clock.elapsedTime * 2) * 0.05;
     }
@@ -257,10 +261,23 @@ export default function MultiToolVisualization({
 
   const isSubtractive = toolType === 'cnc' || toolType === 'laser';
 
+  // A tool view: 3D is the task, so the scene tier's capability half decides it
+  // (`lib/scene-tier.ts`). `still` says why plainly; `lite` draws at pixel
+  // ratio 1; `full` at up to 2x. Reduced motion stops the tool head's wobble and
+  // the camera's easing; it never hides the view.
+  const capability = useToolCapability();
+  if (capability === null) {
+    return <div className="w-full h-full bg-muted/30" aria-busy="true" />;
+  }
+  if (capability.tier === 'still') {
+    return <ViewerUnavailable reason={capability.reason} />;
+  }
+
   return (
     <div className="w-full h-full">
       <Canvas
         shadows
+        dpr={capability.tier === 'lite' ? 1 : [1, 2]}
         camera={{ position: cameraPosition, fov: 50 }}
         gl={{ preserveDrawingBuffer: true }}
       >
@@ -275,6 +292,7 @@ export default function MultiToolVisualization({
         <pointLight position={[-10, -10, -5]} intensity={0.5} />
 
         <OrbitControls
+          enableDamping={!capability.reducedMotion}
           enablePan
           enableZoom
           enableRotate
@@ -342,6 +360,7 @@ export default function MultiToolVisualization({
           toolType={toolType}
           position={[position.x, position.y, position.z]}
           isActive={isActive}
+          reducedMotion={capability.reducedMotion}
         />
 
         {/* Tool path */}
