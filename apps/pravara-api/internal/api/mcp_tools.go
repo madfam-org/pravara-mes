@@ -21,16 +21,18 @@ import (
 	"github.com/madfam-org/pravara-mes/packages/sdk-go/pkg/types"
 )
 
-// MCP tool names. RFC 0051's catalog spells them mes.job_consumption and
-// mes.inventory_levels; Claude's tool names must match ^[a-zA-Z0-9_-]{1,64}$
-// (no dot), so the wire names use an underscore and each tool's title
-// carries the RFC name.
+// MCP tool names. The catalog spells them mes.job_consumption,
+// mes.inventory_levels (RFC 0051) and mes.count_totals; Claude's tool names
+// must match ^[a-zA-Z0-9_-]{1,64}$ (no dot), so the wire names use an
+// underscore and each tool's title carries the catalog name.
 const (
 	MCPToolJobConsumption  = "mes_job_consumption"
 	MCPToolInventoryLevels = "mes_inventory_levels"
+	MCPToolCountTotals     = "mes_count_totals"
 
 	mcpRFCNameJobConsumption  = "mes.job_consumption"
 	mcpRFCNameInventoryLevels = "mes.inventory_levels"
+	mcpRFCNameCountTotals     = "mes.count_totals"
 )
 
 const (
@@ -104,6 +106,7 @@ type mcpPage[T any] struct {
 type mcpTools struct {
 	consumption *repositories.JobConsumptionRepository
 	inventory   *repositories.InventoryRepository
+	counts      *repositories.CountRepository
 	// slugReaders is GET /v1/jobs/consumption's machine scope requirement:
 	// a caller sees engagement slugs over MCP only when its scopes read
 	// them over HTTP (RFC 0051 §6).
@@ -138,6 +141,16 @@ func (t *mcpTools) tools() []mcp.Tool {
 			InputSchema:  inventoryLevelsInputSchema(),
 			OutputSchema: pageSchema(inventoryLevelSchema()),
 			Call:         t.inventoryLevels,
+		},
+		{
+			Name:  MCPToolCountTotals,
+			Title: mcpRFCNameCountTotals + " — last physical count (totals)",
+			Description: "When stock was last physically counted and how that count ended: totals and one date, never a " +
+				"row. The last count is the closed count, with at least one line, that was counted last; its date is the " +
+				"UTC day of its earliest line. Takes no arguments. Same body as GET /v1/inventory/counts/summary.",
+			InputSchema:  obj(map[string]any{}),
+			OutputSchema: countTotalsSchema(),
+			Call:         t.countTotals,
 		},
 	}
 }
@@ -246,6 +259,13 @@ func (t *mcpTools) inventoryLevels(ctx context.Context, req mcp.Request) (any, e
 	return mcpPage[mcpInventoryLevel]{Data: out, Total: total, Limit: limit, Offset: offset}, nil
 }
 
+func (t *mcpTools) countTotals(ctx context.Context, req mcp.Request) (any, error) {
+	if len(req.Args) > 0 {
+		return nil, mcp.Invalid("%s takes no arguments", MCPToolCountTotals)
+	}
+	return t.counts.Totals(ctx)
+}
+
 // atoiBounded parses raw as an integer in [minimum, maximum].
 func atoiBounded(raw string, minimum, maximum int) (int, error) {
 	n, err := strconv.Atoi(raw)
@@ -350,6 +370,31 @@ func inventoryLevelSchema() map[string]any {
 			"material_code":      str("Material registry code of the item (the registry_code of consumption rows)"),
 			"updated_at":         str("Last change", "format", "date-time"),
 		}}
+}
+
+func countTotalsSchema() map[string]any {
+	total := func(desc string) map[string]any {
+		return map[string]any{"type": "integer", "description": desc, "minimum": 0}
+	}
+	lines := obj(map[string]any{
+		"matched":          total("Counted equals expected"),
+		"adjusted":         total("A difference was posted to stock"),
+		"needs_conversion": total("No stock moved yet: the unit has no conversion (a line stored without a result counts here)"),
+		"not_stocked":      total("The material has no stock item"),
+		"superseded":       total("A newer count closed before the line could be applied"),
+	}, "matched", "adjusted", "needs_conversion", "not_stocked", "superseded")
+	lines["description"] = "Lines of the last count per result (all zero when there is none)"
+	return obj(map[string]any{
+		"last_count_on": map[string]any{"type": []string{"string", "null"}, "format": "date",
+			"description": "UTC day the last count began (its earliest line); null when no closed count has a line"},
+		"last_count_is_opening": map[string]any{"type": []string{"boolean", "null"},
+			"description": "Whether the last count is the opening count; null when there is none"},
+		"last_count_lines":       lines,
+		"registered_materials":   total("Active materials of the registry"),
+		"materials_without_line": total("Active materials with no line in the last count (all of them when there is none)"),
+		"open_conversion_gaps":   total("Recorded quantities waiting for a unit conversion"),
+	}, "last_count_on", "last_count_is_opening", "last_count_lines", "registered_materials", "materials_without_line",
+		"open_conversion_gaps")
 }
 
 func pageSchema(row map[string]any) map[string]any {

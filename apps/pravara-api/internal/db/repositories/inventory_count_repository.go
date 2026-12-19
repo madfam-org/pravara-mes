@@ -64,6 +64,31 @@ type CountLine struct {
 	UpdatedAt             time.Time `json:"updated_at"`
 }
 
+// CountTotals says when the tenant last counted its stock and how that count
+// ended: totals and one date, never a row (no id, code, quantity or person).
+type CountTotals struct {
+	// UTC day the last count began: the earliest counted_at of its lines. Null when no closed count has a line.
+	LastCountOn *string `json:"last_count_on" binding:"required" format:"date" extensions:"x-nullable"`
+	// Whether the last count is the opening count. Null when there is none.
+	LastCountIsOpening *bool             `json:"last_count_is_opening" binding:"required" extensions:"x-nullable"`
+	LastCountLines     CountResultTotals `json:"last_count_lines" binding:"required"`
+	// Active materials of the registry.
+	RegisteredMaterials int `json:"registered_materials" binding:"required"`
+	// Active materials with no line in the last count (all of them when there is none).
+	MaterialsWithoutLine int `json:"materials_without_line" binding:"required"`
+	OpenConversionGaps   int `json:"open_conversion_gaps" binding:"required"`
+}
+
+// CountResultTotals is the number of lines of one closed count per result.
+type CountResultTotals struct {
+	Matched  int `json:"matched" binding:"required"`
+	Adjusted int `json:"adjusted" binding:"required"`
+	// Lines that moved no stock yet. A closed line stored without a result counts here.
+	NeedsConversion int `json:"needs_conversion" binding:"required"`
+	NotStocked      int `json:"not_stocked" binding:"required"`
+	Superseded      int `json:"superseded" binding:"required"`
+}
+
 // CountRepository stores counts and their lines. Every statement runs in
 // the tenant scope carried by ctx.
 type CountRepository struct {
@@ -276,4 +301,61 @@ func (r *CountRepository) LateCountAdjustments(ctx context.Context, itemID uuid.
 		return 0, fmt.Errorf("late count adjustments: %w", err)
 	}
 	return Round4(q), nil
+}
+
+// Totals summarizes the tenant's last count, registry and open gaps in one
+// statement (one snapshot). The last count is the closed one counted last
+// (greatest counted_at of its lines), not the one closed last; its date is
+// its earliest counted_at, so a count closed late or spread over days never
+// looks fresher than it is. Counts that are open or have no line are ignored.
+//
+// Closing gives every line a result, but the column is nullable: a closed
+// line without one moved no stock, so it counts as needs_conversion and the
+// five results always add up to the count's lines.
+func (r *CountRepository) Totals(ctx context.Context) (*CountTotals, error) {
+	var t CountTotals
+	var on sql.NullString
+	var opening sql.NullBool
+	n := &t.LastCountLines
+	err := r.db.QueryRowContext(ctx, `
+		WITH last_count AS (
+			SELECT c.id, c.is_opening, min(l.counted_at) AS began_at
+			FROM inventory_counts c
+			JOIN inventory_count_lines l ON l.count_id = c.id AND `+tenantMatchOn("l")+`
+			WHERE c.status = '`+CountClosed+`' AND `+tenantMatchOn("c")+`
+			GROUP BY c.id
+			ORDER BY max(l.counted_at) DESC, c.closed_at DESC, c.id DESC LIMIT 1
+		), last_lines AS (
+			SELECT l.material_id, COALESCE(l.result, '`+CountLineNeedsConversion+`') AS result
+			FROM inventory_count_lines l JOIN last_count c ON c.id = l.count_id
+			WHERE `+tenantMatchOn("l")+`
+		)
+		SELECT (SELECT to_char(began_at AT TIME ZONE 'UTC', 'YYYY-MM-DD') FROM last_count),
+			(SELECT is_opening FROM last_count),
+			lines.matched, lines.adjusted, lines.needs_conversion, lines.not_stocked, lines.superseded,
+			materials.registered, materials.without_line,
+			(SELECT count(*) FROM inventory_conversion_gaps g WHERE g.status = '`+GapOpen+`' AND `+tenantMatchOn("g")+`)
+		FROM (
+			SELECT count(*) FILTER (WHERE result = '`+CountLineMatched+`') AS matched,
+				count(*) FILTER (WHERE result = '`+CountLineAdjusted+`') AS adjusted,
+				count(*) FILTER (WHERE result = '`+CountLineNeedsConversion+`') AS needs_conversion,
+				count(*) FILTER (WHERE result = '`+CountLineNotStocked+`') AS not_stocked,
+				count(*) FILTER (WHERE result = '`+CountLineSuperseded+`') AS superseded
+			FROM last_lines
+		) lines, (
+			SELECT count(*) AS registered, count(*) FILTER (WHERE l.material_id IS NULL) AS without_line
+			FROM material_registry m LEFT JOIN last_lines l ON l.material_id = m.id
+			WHERE m.active AND `+tenantMatchOn("m")+`
+		) materials`).Scan(&on, &opening, &n.Matched, &n.Adjusted, &n.NeedsConversion, &n.NotStocked, &n.Superseded,
+		&t.RegisteredMaterials, &t.MaterialsWithoutLine, &t.OpenConversionGaps)
+	if err != nil {
+		return nil, fmt.Errorf("count totals: %w", err)
+	}
+	if on.Valid {
+		t.LastCountOn = &on.String
+	}
+	if opening.Valid {
+		t.LastCountIsOpening = &opening.Bool
+	}
+	return &t, nil
 }

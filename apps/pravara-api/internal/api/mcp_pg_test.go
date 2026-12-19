@@ -56,7 +56,7 @@ func TestMCPToolsOnPostgresAreTenantScoped(t *testing.T) {
 		slug string
 		rig  *mcpRig
 	}
-	seed := func(name, slug, sku string, qty float64) tenant {
+	seed := func(name, slug, sku string, qty float64, countedOn string) tenant {
 		tn := tenant{id: uuid.New(), slug: slug}
 		_, err := admin.Exec(`INSERT INTO tenants (id, name, slug) VALUES ($1, $2, $3)`, tn.id, name, "mcp-"+tn.id.String()[:8])
 		require.NoError(t, err)
@@ -70,17 +70,30 @@ func TestMCPToolsOnPostgresAreTenantScoped(t *testing.T) {
 		_, err = admin.Exec(`INSERT INTO inventory_items (tenant_id, sku, name, unit, quantity_on_hand, quantity_reserved, unit_cost, currency)
 			VALUES ($1, $2, 'Filament', 'g', 1000, 50, 321.17, 'MXN')`, tn.id, sku)
 		require.NoError(t, err)
+		// One material counted on a day of its own per tenant, one never counted.
+		var counted, count uuid.UUID
+		require.NoError(t, admin.QueryRow(`INSERT INTO material_registry (tenant_id, code, name, category, base_unit)
+			VALUES ($1, $2, 'Filament', 'filament', 'g') RETURNING id`, tn.id, sku).Scan(&counted))
+		_, err = admin.Exec(`INSERT INTO material_registry (tenant_id, code, name, category, base_unit)
+			VALUES ($1, $2, 'Filament', 'filament', 'g')`, tn.id, sku+"-2")
+		require.NoError(t, err)
+		require.NoError(t, admin.QueryRow(`INSERT INTO inventory_counts (tenant_id, status, is_opening, closed_at)
+			VALUES ($1, 'closed', TRUE, NOW()) RETURNING id`, tn.id).Scan(&count))
+		_, err = admin.Exec(`INSERT INTO inventory_count_lines (tenant_id, count_id, material_id, counted_quantity, unit, counted_at,
+			counted_by, result) VALUES ($1, $2, $3, $4, 'g', ($5 || 'T12:00:00Z')::timestamptz, $6, 'adjusted')`, tn.id, count, counted, qty, countedOn, uuid.New())
+		require.NoError(t, err)
 		tn.rig = &mcpRig{scopeRig: &scopeRig{router: router, key: key, tenantID: tn.id, sqlDB: admin}}
 		return tn
 	}
-	a := seed("Tenant A", "eng-alpha", "FIL-A", 12.5)
-	b := seed("Tenant B", "eng-beta", "FIL-B", 7)
+	a := seed("Tenant A", "eng-alpha", "FIL-A", 12.5, "2026-11-10")
+	b := seed("Tenant B", "eng-beta", "FIL-B", 7, "2026-12-05")
 
 	for _, tc := range []struct {
 		tn         tenant
 		sku, other string
 		qty        float64
-	}{{a, "FIL-A", "FIL-B", 12.5}, {b, "FIL-B", "FIL-A", 7}} {
+		countedOn  string
+	}{{a, "FIL-A", "FIL-B", 12.5, "2026-11-10"}, {b, "FIL-B", "FIL-A", 7, "2026-12-05"}} {
 		token := tc.tn.rig.machineToken(t, middleware.ScopeCogsRead, func(c jwt.MapClaims) { c["client_id"] = "jnc_selva_cogs" })
 
 		reply := readReply(t, tc.tn.rig.mcp(token, toolCall(1, MCPToolJobConsumption,
@@ -114,5 +127,15 @@ func TestMCPToolsOnPostgresAreTenantScoped(t *testing.T) {
 		reply = readReply(t, tc.tn.rig.mcp(token, toolCall(4, MCPToolInventoryLevels, map[string]any{"material_code": tc.other})))
 		require.NoError(t, json.Unmarshal(reply.Result.StructuredContent, &levels))
 		assert.Empty(t, levels.Data, "the other tenant's SKU is invisible")
+
+		reply = readReply(t, tc.tn.rig.mcp(token, toolCall(5, MCPToolCountTotals, nil)))
+		require.False(t, reply.Result.IsError, "%+v", reply.Result.Content)
+		want := `{"last_count_on":"` + tc.countedOn + `","last_count_is_opening":true,
+			"last_count_lines":{"matched":0,"adjusted":1,"needs_conversion":0,"not_stocked":0,"superseded":0},
+			"registered_materials":2,"materials_without_line":1,"open_conversion_gaps":0}`
+		assert.JSONEq(t, want, string(reply.Result.StructuredContent), "only the token's tenant")
+		w := tc.tn.rig.do(http.MethodGet, "/v1/inventory/counts/summary", tc.tn.rig.machineToken(t, middleware.ScopeRead, nil), nil)
+		require.Equal(t, http.StatusOK, w.Code, w.Body.String())
+		assert.JSONEq(t, want, w.Body.String(), "the HTTP route answers the same body")
 	}
 }

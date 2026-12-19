@@ -400,6 +400,7 @@ Quantities only, no cost. Material code registry with aliases and unit conversio
 | GET, POST | `/v1/inventory/receipts` | List / record receipts |
 | GET | `/v1/inventory/receipts/:id` | One receipt |
 | GET, POST | `/v1/inventory/counts` | List / open physical counts (one opening count per tenant) |
+| GET | `/v1/inventory/counts/summary` | When stock was last counted and how that count ended (totals and a date, no rows) |
 | GET | `/v1/inventory/counts/:id` | A count with its lines |
 | POST | `/v1/inventory/counts/:id/lines` | Record a counted material |
 | POST | `/v1/inventory/counts/:id/close` | Close: post differences (idempotent) |
@@ -416,8 +417,9 @@ Pravara pushes each completed job's material consumption to Dhanam's `POST /v1/c
 |------|--------------|---------|
 | `mes_job_consumption(from, to, task_id?, order_id?, engagement_slug?, limit?, offset?)` | `GET /v1/jobs/consumption` | Per-job material and machine-minute quantities with the material's registry code and the order's engagement slug (no `recorded_by`) |
 | `mes_inventory_levels(material_code?, limit?, offset?)` | `GET /v1/inventory` | On hand, reserved, available and reorder point per SKU, with its material registry code (no unit cost or currency) |
+| `mes_count_totals()` | `GET /v1/inventory/counts/summary` | The last physical count's date and lines per result, registered materials, those with no line in it, open conversion gaps (totals only) |
 
-Tool names use underscores (Claude accepts only `^[a-zA-Z0-9_-]{1,64}$`); each title carries the RFC 0051 name (`mes.job_consumption`, `mes.inventory_levels`). No write tools. One `mcp.call` audit line per request (client, tool, outcome, latency, `args_sha256`; never the arguments); per-client rate limit `PRAVARA_MCP_RATE_PER_MINUTE` (60) / `PRAVARA_MCP_BURST` (10).
+Tool names use underscores (Claude accepts only `^[a-zA-Z0-9_-]{1,64}$`); each title carries the catalog name (`mes.job_consumption`, `mes.inventory_levels`, `mes.count_totals`). No write tools. One `mcp.call` audit line per request (client, tool, outcome, latency, `args_sha256`; never the arguments); per-client rate limit `PRAVARA_MCP_RATE_PER_MINUTE` (60) / `PRAVARA_MCP_BURST` (10).
 
 #### Kanban-Machine Automation
 

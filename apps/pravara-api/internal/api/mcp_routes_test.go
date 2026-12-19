@@ -175,12 +175,13 @@ func TestMCPToolsListIsTheReadOnlyCatalog(t *testing.T) {
 		assert.Equal(t, false, tool["annotations"].(map[string]any)["destructiveHint"], tool["name"])
 		assert.Equal(t, false, tool["inputSchema"].(map[string]any)["additionalProperties"], tool["name"])
 	}
-	assert.Equal(t, []string{"mes_job_consumption", "mes_inventory_levels"}, names)
-	rfcNames := map[string]string{"mes_job_consumption": "mes.job_consumption", "mes_inventory_levels": "mes.inventory_levels"}
+	assert.Equal(t, []string{"mes_job_consumption", "mes_inventory_levels", "mes_count_totals"}, names)
+	rfcNames := map[string]string{"mes_job_consumption": "mes.job_consumption", "mes_inventory_levels": "mes.inventory_levels",
+		"mes_count_totals": "mes.count_totals"}
 	for _, tool := range reply.Result.Tools {
 		name := tool["name"].(string)
 		assert.Regexp(t, `^[a-zA-Z0-9_-]{1,64}$`, name, "Claude rejects any other tool name")
-		assert.True(t, strings.HasPrefix(tool["title"].(string), rfcNames[name]+" "), "%s title carries the RFC 0051 name", name)
+		assert.True(t, strings.HasPrefix(tool["title"].(string), rfcNames[name]+" "), "%s title carries the catalog name", name)
 	}
 }
 
@@ -299,6 +300,48 @@ func TestMCPInventoryLevelsAreQuantitiesOnly(t *testing.T) {
 	for _, args := range []map[string]any{{"material_code": ""}, {"limit": 0}, {"offset": -1}, {"sku": "x"}} {
 		assert.True(t, readReply(t, r.mcp(r.cogsToken(t), toolCall(3, MCPToolInventoryLevels, args))).Result.IsError, "%v", args)
 	}
+	require.NoError(t, r.mock.ExpectationsWereMet())
+}
+
+// The tool and GET /v1/inventory/counts/summary answer the same body, in
+// the token's tenant; every field is present, with or without a count.
+func TestMCPCountTotalsIsTheHTTPSummary(t *testing.T) {
+	r := newMCPRig(t, true)
+	cols := []string{"last_count_on", "is_opening", "matched", "adjusted", "needs_conversion", "not_stocked", "superseded",
+		"registered", "without_line", "open_gaps"}
+	for _, tc := range []struct {
+		row  []driver.Value
+		want string
+	}{
+		{[]driver.Value{"2026-12-03", true, 1, 2, 3, 4, 5, 20, 6, 7}, `{"last_count_on":"2026-12-03","last_count_is_opening":true,
+			"last_count_lines":{"matched":1,"adjusted":2,"needs_conversion":3,"not_stocked":4,"superseded":5},
+			"registered_materials":20,"materials_without_line":6,"open_conversion_gaps":7}`},
+		{[]driver.Value{nil, nil, 0, 0, 0, 0, 0, 20, 20, 0}, `{"last_count_on":null,"last_count_is_opening":null,
+			"last_count_lines":{"matched":0,"adjusted":0,"needs_conversion":0,"not_stocked":0,"superseded":0},
+			"registered_materials":20,"materials_without_line":20,"open_conversion_gaps":0}`},
+	} {
+		expect := func() {
+			r.expectTenantTx()
+			r.mock.ExpectQuery(`WITH last_count AS`).WillReturnRows(sqlmock.NewRows(cols).AddRow(tc.row...))
+			r.mock.ExpectCommit()
+		}
+		expect()
+		reply := readReply(t, r.mcp(r.cogsToken(t), toolCall(1, MCPToolCountTotals, nil)))
+		require.False(t, reply.Result.IsError, "%+v", reply.Result.Content)
+		assert.JSONEq(t, tc.want, string(reply.Result.StructuredContent))
+
+		expect()
+		w := r.do(http.MethodGet, "/v1/inventory/counts/summary", r.machineToken(t, middleware.ScopeRead, nil), nil)
+		require.Equal(t, http.StatusOK, w.Code, "summary is not read as a count id: %s", w.Body.String())
+		assert.JSONEq(t, tc.want, w.Body.String())
+	}
+
+	reply := readReply(t, r.mcp(r.cogsToken(t), toolCall(2, MCPToolCountTotals, map[string]any{"limit": 1})))
+	assert.True(t, reply.Result.IsError, "no arguments")
+	// Over HTTP it is admitted like the other count reads.
+	assert.Equal(t, http.StatusForbidden,
+		r.do(http.MethodGet, "/v1/inventory/counts/summary", r.machineToken(t, middleware.ScopeJobs, nil), nil).Code)
+	assert.Equal(t, MachineRouteScopes()["GET /v1/inventory/counts"], MachineRouteScopes()["GET /v1/inventory/counts/summary"])
 	require.NoError(t, r.mock.ExpectationsWereMet())
 }
 

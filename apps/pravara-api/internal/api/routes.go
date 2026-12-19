@@ -219,7 +219,8 @@ func RegisterRoutesAll(router *gin.Engine, database *db.DB, cfg *config.Config, 
 	// Native MCP (RFC 0051): POST /mcp, off unless PRAVARA_MCP_ENABLED is set
 	// (mcp_routes.go). Janua machine tokens with pravara-cogs:read only.
 	// =========================================================================
-	registerMCPRoutes(router, database, verifier, cfg, log, consumptionRepo, inventoryRepo)
+	registerMCPRoutes(router, database, verifier, cfg, log, consumptionRepo, inventoryRepo,
+		repositories.NewCountRepository(tdb))
 
 	// =========================================================================
 	// Determine auth middleware: dual API key + JWT if apikey repo available
@@ -423,6 +424,7 @@ func RegisterRoutesAll(router *gin.Engine, database *db.DB, cfg *config.Config, 
 			inventory.GET("/receipts/:id", inventoryRecords.GetReceipt)
 			inventory.GET("/counts", inventoryRecords.ListCounts)
 			inventory.POST("/counts", append(invWrite, inventoryRecords.CreateCount)...)
+			inventory.GET("/counts/summary", inventoryRecords.CountSummary)
 			inventory.GET("/counts/:id", inventoryRecords.GetCount)
 			inventory.POST("/counts/:id/lines", append(invWrite, inventoryRecords.RecordCountLine)...)
 			inventory.POST("/counts/:id/close", append(invWrite, inventoryRecords.CloseCount)...)

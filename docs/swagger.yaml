@@ -142,6 +142,59 @@ definitions:
       updated_at:
         type: string
     type: object
+  github_com_madfam-org_pravara-mes_apps_pravara-api_internal_db_repositories.CountResultTotals:
+    properties:
+      adjusted:
+        type: integer
+      matched:
+        type: integer
+      needs_conversion:
+        description: Lines that moved no stock yet. A closed line stored without a
+          result counts here.
+        type: integer
+      not_stocked:
+        type: integer
+      superseded:
+        type: integer
+    required:
+    - adjusted
+    - matched
+    - needs_conversion
+    - not_stocked
+    - superseded
+    type: object
+  github_com_madfam-org_pravara-mes_apps_pravara-api_internal_db_repositories.CountTotals:
+    properties:
+      last_count_is_opening:
+        description: Whether the last count is the opening count. Null when there
+          is none.
+        type: boolean
+        x-nullable: true
+      last_count_lines:
+        $ref: '#/definitions/github_com_madfam-org_pravara-mes_apps_pravara-api_internal_db_repositories.CountResultTotals'
+      last_count_on:
+        description: 'UTC day the last count began: the earliest counted_at of its
+          lines. Null when no closed count has a line.'
+        format: date
+        type: string
+        x-nullable: true
+      materials_without_line:
+        description: Active materials with no line in the last count (all of them
+          when there is none).
+        type: integer
+      open_conversion_gaps:
+        type: integer
+      registered_materials:
+        description: Active materials of the registry.
+        type: integer
+    required:
+    - last_count_is_opening
+    - last_count_lines
+    - last_count_on
+    - materials_without_line
+    - open_conversion_gaps
+    - registered_materials
+    type: object
   github_com_madfam-org_pravara-mes_apps_pravara-api_internal_db_repositories.GenealogyTree:
     properties:
       bom_items:
@@ -2838,6 +2891,26 @@ paths:
       security:
       - BearerAuth: []
       summary: Open a physical count
+      tags:
+      - inventory
+  /inventory/counts/summary:
+    get:
+      description: Totals and dates only, never rows. The last count is the closed
+        count with at least one line that was counted last (greatest counted_at of
+        its lines; then closed_at, then id). last_count_on is the UTC day of its earliest
+        counted_at. last_count_lines counts its lines per result. registered_materials
+        counts active materials; materials_without_line counts those with no line
+        in the last count. Same body as the MCP tool mes_count_totals.
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/github_com_madfam-org_pravara-mes_apps_pravara-api_internal_db_repositories.CountTotals'
+      security:
+      - BearerAuth: []
+      summary: Summarize the last physical count
       tags:
       - inventory
   /inventory/counts/{id}:

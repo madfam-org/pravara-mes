@@ -221,6 +221,23 @@ func (h *InventoryRecordsHandler) ListCounts(c *gin.Context) {
 	c.JSON(http.StatusOK, ListResponse{Data: rows, Total: total, Limit: limit, Offset: offset})
 }
 
+// CountSummary is GET /v1/inventory/counts/summary.
+// @Summary Summarize the last physical count
+// @Description Totals and dates only, never rows. The last count is the closed count with at least one line that was counted last (greatest counted_at of its lines; then closed_at, then id). last_count_on is the UTC day of its earliest counted_at. last_count_lines counts its lines per result. registered_materials counts active materials; materials_without_line counts those with no line in the last count. Same body as the MCP tool mes_count_totals.
+// @Tags inventory
+// @Produce json
+// @Success 200 {object} repositories.CountTotals
+// @Security BearerAuth
+// @Router /inventory/counts/summary [get]
+func (h *InventoryRecordsHandler) CountSummary(c *gin.Context) {
+	totals, err := h.countSvc.Totals(c.Request.Context())
+	if err != nil {
+		h.fail(c, err, "summarize counts")
+		return
+	}
+	c.JSON(http.StatusOK, totals)
+}
+
 // GetCount is GET /v1/inventory/counts/:id.
 // @Summary Get a physical count with its lines
 // @Tags inventory
