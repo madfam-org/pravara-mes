@@ -47,6 +47,22 @@ Eclipse Sparkplug 3.0 building blocks shared by pravara's edge node
 | `Command/Error` | String | null unless failed |
 | DCMD: `Command/Id`, `Command/Name`, `Command/TaskId`, `Command/Artifact/Url`, `Command/Artifact/Sha256`, `Command/Artifact/MediaType` | String | `Command/Name` ∈ `start_job`, `pause`, `resume`, `cancel` |
 
+### Optional job lifecycle observations
+
+Set `job_lifecycle_observations: true` on a particular Moonraker entry in
+`edge.devices` to declare the STRING metric `Job/LifecycleObservation`.
+It is off by default. A device birth declares the metric with a null value.
+Each observation travels in DDATA with its `Job/Id` and carries the start
+command UUID, a random observer UUID for that attempt, the verified
+artifact SHA-256, a one-based sequence, a phase, decimal elapsed
+nanoseconds, and the UTC edge observation time. The legacy job status
+retains its existing semantics.
+
+The edge observes the controller's verified matching file via polling.
+Transitions between reads can be missed. An ambiguous filename,
+unavailable sample, or transport rebirth breaks the observation sequence.
+A controller or MQTT restart cannot supply missing observations.
+
 ### Motion metrics (MES-1 §1 amendment, Phase 7)
 
 Moonraker devices declare these in DBIRTH when the edge config sets `motion.enabled: true` (off by default).

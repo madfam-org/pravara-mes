@@ -79,16 +79,22 @@ func insertOutboxEvent(ctx context.Context, tx *sql.Tx, tenantID uuid.UUID, even
 		Timestamp: time.Now().UTC(),
 		Data:      data,
 	}
+	return storeOutboxEvent(ctx, tx, namespace, env, false)
+}
+
+func storeOutboxEvent(ctx context.Context, tx *sql.Tx, namespace string, env outboxEnvelope, historyOnly bool) error {
 	payload, err := json.Marshal(env)
 	if err != nil {
-		return fmt.Errorf("outbox: marshal %s: %w", eventType, err)
+		return fmt.Errorf("outbox: marshal %s: %w", env.Type, err)
 	}
-	if _, err := tx.ExecContext(ctx,
-		`INSERT INTO event_outbox (id, tenant_id, event_type, channel_namespace, payload)
-		 VALUES ($1, $2, $3, $4, $5)`,
-		env.ID, tenantID, eventType, namespace, payload,
-	); err != nil {
-		return fmt.Errorf("outbox: insert %s: %w", eventType, err)
+	statement := `INSERT INTO event_outbox (id, tenant_id, event_type, channel_namespace, payload, delivered)
+		 VALUES ($1, $2, $3, $4, $5, $6)`
+	if historyOnly {
+		// History-only evidence stays out of the undelivered webhook queue.
+		statement += " ON CONFLICT (id) DO NOTHING"
+	}
+	if _, err := tx.ExecContext(ctx, statement, env.ID, env.TenantID, env.Type, namespace, payload, historyOnly); err != nil {
+		return fmt.Errorf("outbox: insert %s: %w", env.Type, err)
 	}
 	return nil
 }

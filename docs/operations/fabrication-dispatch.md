@@ -49,10 +49,31 @@ response is private and has these fields.
 | `clockBasis` | `print_job_record` identifies stored print-job clock evidence, which can include a person's recorded completion. For a verified dispatch receipt, `printer_reported`, `broker_received`, and `server_recorded` identify the clock used, in preference order. `unavailable` means the clock evidence is missing or ambiguous. |
 | `updatedAt` | UTC RFC 3339 timestamp of the stored job snapshot, taking the later manufacturing record timestamp when available. |
 
-The API reports stored evidence. Pravara currently keeps no complete start,
-pause or resume history for dispatches, and the print job's latest status
+The actuals API reports stored evidence. A snapshot of the latest status
 cannot reconstruct pause intervals. A dispatch's printer, broker, and server
 timestamps describe when completion was reported, received, or recorded.
+
+## Opt-in Moonraker lifecycle history
+
+Enable `edge.devices[].job_lifecycle_observations: true` for a Moonraker
+device to collect observer receipts for new, digest-verified `start_job`
+commands. The flag defaults to `false`. The edge binds its first observed
+printing state to the staged file and reports start, pause, resume and
+terminal observations. A broken observation path can interrupt the series.
+The ordinal and elapsed nanoseconds come from one edge observer. The edge UTC
+observation time and the host receipt time are stored separately. A short
+transition between polls can go unseen. These receipts describe observed
+controller state at polling resolution.
+
+The telemetry worker checks the tenant, machine, issued command, source job
+and submitted artifact digest. It adds the dispatch ID when the ledger and
+dispatch agree. Use a tenant-scoped `pravara-mes:read` credential with
+`GET /v1/events?type=machine.job_lifecycle_observed`, walk the pages and keep the
+rows for the exact command ID. These rows belong to history. They are stored
+without webhook dispatch and subject to `WEBHOOKS_RETENTION_DAYS` (30 days by
+default). Export the retained rows to the approved private evidence store if
+the replay needs to outlast that window. Derive interval totals only from one
+complete, unambiguous observer sequence.
 
 ## What each hop reads
 
