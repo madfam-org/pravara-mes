@@ -159,8 +159,8 @@ func TestMCPInventoryLevelsSchema(t *testing.T) {
 func TestMCPCountTotalsOutputIsTotalsAndDatesOnly(t *testing.T) {
 	tool := mcpToolsByName()[MCPToolCountTotals]
 	assert.Empty(t, schemaProps(t, tool.InputSchema), "no arguments")
-	top := []string{"last_count_is_opening", "last_count_lines", "last_count_on", "materials_without_line",
-		"open_conversion_gaps", "registered_materials"}
+	top := []string{"last_closed_count_on", "last_count_is_opening", "last_count_lines", "last_count_on",
+		"materials_never_counted", "materials_without_line", "open_conversion_gaps", "registered_materials"}
 	results := []string{"adjusted", "matched", "needs_conversion", "not_stocked", "superseded"}
 
 	raw, err := os.ReadFile("../../../../docs/swagger.json")

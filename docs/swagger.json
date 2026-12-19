@@ -1160,14 +1160,14 @@
                         "BearerAuth": []
                     }
                 ],
-                "description": "Totals and dates only, never rows. The last count is the closed count with at least one line that was counted last (greatest counted_at of its lines; then closed_at, then id). last_count_on is the UTC day of its earliest counted_at. last_count_lines counts its lines per result. registered_materials counts active materials; materials_without_line counts those with no line in the last count. Same body as the MCP tool mes_count_totals.",
+                "description": "Totals and dates only, never rows; days are UTC and only closed counts are read. last_count_on is as old as the stalest active material: each one's latest counted_at, then the oldest of those; null when an active material was never counted or none is active. materials_never_counted counts active materials with no line in any closed count. The last closed count is the one, with at least one line, that was counted last (greatest counted_at of its lines; then closed_at, then id): last_closed_count_on is the day of its earliest counted_at, last_count_is_opening and last_count_lines describe it, and materials_without_line counts active materials with no line in it. registered_materials counts active materials. Same body as the MCP tool mes_count_totals.",
                 "produces": [
                     "application/json"
                 ],
                 "tags": [
                     "inventory"
                 ],
-                "summary": "Summarize the last physical count",
+                "summary": "Summarize the physical counts",
                 "responses": {
                     "200": {
                         "description": "OK",
@@ -7194,16 +7194,24 @@
         "github_com_madfam-org_pravara-mes_apps_pravara-api_internal_db_repositories.CountTotals": {
             "type": "object",
             "required": [
+                "last_closed_count_on",
                 "last_count_is_opening",
                 "last_count_lines",
                 "last_count_on",
+                "materials_never_counted",
                 "materials_without_line",
                 "open_conversion_gaps",
                 "registered_materials"
             ],
             "properties": {
+                "last_closed_count_on": {
+                    "description": "UTC day the last closed count began: the earliest counted_at of its lines. Null when no closed count has a line.",
+                    "type": "string",
+                    "format": "date",
+                    "x-nullable": true
+                },
                 "last_count_is_opening": {
-                    "description": "Whether the last count is the opening count. Null when there is none.",
+                    "description": "Whether the last closed count is the opening count. Null when there is none.",
                     "type": "boolean",
                     "x-nullable": true
                 },
@@ -7211,13 +7219,17 @@
                     "$ref": "#/definitions/github_com_madfam-org_pravara-mes_apps_pravara-api_internal_db_repositories.CountResultTotals"
                 },
                 "last_count_on": {
-                    "description": "UTC day the last count began: the earliest counted_at of its lines. Null when no closed count has a line.",
+                    "description": "UTC day of the stalest active material: each one's latest counted_at over closed counts, then the oldest of those. Null when an active material was never counted or none is active.",
                     "type": "string",
                     "format": "date",
                     "x-nullable": true
                 },
+                "materials_never_counted": {
+                    "description": "Active materials with no line in any closed count.",
+                    "type": "integer"
+                },
                 "materials_without_line": {
-                    "description": "Active materials with no line in the last count (all of them when there is none).",
+                    "description": "Active materials with no line in the last closed count (all of them when there is none).",
                     "type": "integer"
                 },
                 "open_conversion_gaps": {

@@ -222,8 +222,8 @@ func (h *InventoryRecordsHandler) ListCounts(c *gin.Context) {
 }
 
 // CountSummary is GET /v1/inventory/counts/summary.
-// @Summary Summarize the last physical count
-// @Description Totals and dates only, never rows. The last count is the closed count with at least one line that was counted last (greatest counted_at of its lines; then closed_at, then id). last_count_on is the UTC day of its earliest counted_at. last_count_lines counts its lines per result. registered_materials counts active materials; materials_without_line counts those with no line in the last count. Same body as the MCP tool mes_count_totals.
+// @Summary Summarize the physical counts
+// @Description Totals and dates only, never rows; days are UTC and only closed counts are read. last_count_on is as old as the stalest active material: each one's latest counted_at, then the oldest of those; null when an active material was never counted or none is active. materials_never_counted counts active materials with no line in any closed count. The last closed count is the one, with at least one line, that was counted last (greatest counted_at of its lines; then closed_at, then id): last_closed_count_on is the day of its earliest counted_at, last_count_is_opening and last_count_lines describe it, and materials_without_line counts active materials with no line in it. registered_materials counts active materials. Same body as the MCP tool mes_count_totals.
 // @Tags inventory
 // @Produce json
 // @Success 200 {object} repositories.CountTotals

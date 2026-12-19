@@ -277,31 +277,43 @@ transaction_id?, movements_since_counted?, quantity_since_counted?, updated_at}`
 
 #### Count totals
 
-`GET /v1/inventory/counts/summary` says when stock was last counted and how
-that count ended: totals and one date, never a row. The MCP tool
+`GET /v1/inventory/counts/summary` says how long ago stock was counted and
+how the last count ended: totals and dates, never a row. The MCP tool
 `mes_count_totals` returns the same body ([native-mcp.md](./native-mcp.md)).
 Every field is always present:
 
 ```json
-{"last_count_on": "2026-12-03", "last_count_is_opening": true,
+{"last_count_on": "2026-11-20", "last_closed_count_on": "2026-12-03", "last_count_is_opening": false,
  "last_count_lines": {"matched": 18, "adjusted": 4, "needs_conversion": 1, "not_stocked": 0, "superseded": 0},
- "registered_materials": 25, "materials_without_line": 2, "open_conversion_gaps": 1}
+ "registered_materials": 25, "materials_never_counted": 0, "materials_without_line": 2, "open_conversion_gaps": 1}
 ```
 
-- **The last count** is the closed count, with at least one line, that was
-  counted last: the greatest `counted_at` of its lines, then `closed_at`,
-  then `id`. Open counts and counts with no line are ignored.
-- `last_count_on` is the UTC day of that count's **earliest** `counted_at`, so
-  a count closed late or spread over days never looks fresher than it is. It
-  and `last_count_is_opening` are `null` when there is no such count.
-- `last_count_lines` counts its lines per `result`, zeros included. Closing
-  gives every line a result; a closed line stored without one (only possible
-  by hand, the column is nullable) counts as `needs_conversion`, because it
-  moved no stock either. The five always add up to the count's lines.
+- **`last_count_on` is as old as the stalest active material.** For each
+  `active` material take its latest `counted_at` over closed counts, whatever
+  the line's result; the field is the day of the oldest of those. Recounting
+  one material therefore never makes the whole stock look freshly counted. It
+  is `null` when any active material was never counted, or none is active.
+- `materials_never_counted` counts the active materials with no line in any
+  closed count. A line in a count still open does not count.
+- **The last closed count** is the closed count, with at least one line, that
+  was counted last: the greatest `counted_at` of its lines, then `closed_at`,
+  then `id`. `last_closed_count_on` is the day of its **earliest**
+  `counted_at`, so a count closed late or spread over days never looks fresher
+  than it is. `last_count_is_opening`, `last_count_lines` and
+  `materials_without_line` describe this count. Without one, the date and
+  `last_count_is_opening` are `null`.
+- **Both days are UTC**, so each can read one day later than the shop's own
+  day: a material counted in the evening in Mexico is already on the next UTC
+  day.
+- `last_count_lines` counts that count's lines per `result`, zeros included.
+  Closing gives every line a result; a closed line stored without one (only
+  possible by hand, the column is nullable) counts as `needs_conversion`,
+  because it moved no stock either. The five always add up to the count's
+  lines.
 - `registered_materials` counts the registry's `active` entries, and
-  `materials_without_line` those with no line in the last count (all of them
-  when there is none). The lines of a material made inactive since still count
-  in `last_count_lines`.
+  `materials_without_line` those with no line in the last closed count (all of
+  them when there is none). The lines of a material made inactive since still
+  count in `last_count_lines`.
 - `open_conversion_gaps` counts every open gap, whatever opened it.
 
 ### Consumption coverage

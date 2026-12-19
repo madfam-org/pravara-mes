@@ -307,22 +307,23 @@ func TestMCPInventoryLevelsAreQuantitiesOnly(t *testing.T) {
 // the token's tenant; every field is present, with or without a count.
 func TestMCPCountTotalsIsTheHTTPSummary(t *testing.T) {
 	r := newMCPRig(t, true)
-	cols := []string{"last_count_on", "is_opening", "matched", "adjusted", "needs_conversion", "not_stocked", "superseded",
-		"registered", "without_line", "open_gaps"}
+	cols := []string{"last_count_on", "last_closed_count_on", "is_opening", "matched", "adjusted", "needs_conversion", "not_stocked", "superseded",
+		"registered", "never_counted", "without_line", "open_gaps"}
 	for _, tc := range []struct {
 		row  []driver.Value
 		want string
 	}{
-		{[]driver.Value{"2026-12-03", true, 1, 2, 3, 4, 5, 20, 6, 7}, `{"last_count_on":"2026-12-03","last_count_is_opening":true,
+		{[]driver.Value{"2026-11-20", "2026-12-03", true, 1, 2, 3, 4, 5, 20, 8, 6, 7}, `{"last_count_on":"2026-11-20",
+			"last_closed_count_on":"2026-12-03","last_count_is_opening":true,
 			"last_count_lines":{"matched":1,"adjusted":2,"needs_conversion":3,"not_stocked":4,"superseded":5},
-			"registered_materials":20,"materials_without_line":6,"open_conversion_gaps":7}`},
-		{[]driver.Value{nil, nil, 0, 0, 0, 0, 0, 20, 20, 0}, `{"last_count_on":null,"last_count_is_opening":null,
+			"registered_materials":20,"materials_never_counted":8,"materials_without_line":6,"open_conversion_gaps":7}`},
+		{[]driver.Value{nil, nil, nil, 0, 0, 0, 0, 0, 20, 20, 20, 0}, `{"last_count_on":null,"last_closed_count_on":null,"last_count_is_opening":null,
 			"last_count_lines":{"matched":0,"adjusted":0,"needs_conversion":0,"not_stocked":0,"superseded":0},
-			"registered_materials":20,"materials_without_line":20,"open_conversion_gaps":0}`},
+			"registered_materials":20,"materials_never_counted":20,"materials_without_line":20,"open_conversion_gaps":0}`},
 	} {
 		expect := func() {
 			r.expectTenantTx()
-			r.mock.ExpectQuery(`WITH last_count AS`).WillReturnRows(sqlmock.NewRows(cols).AddRow(tc.row...))
+			r.mock.ExpectQuery(`WITH closed_lines AS`).WillReturnRows(sqlmock.NewRows(cols).AddRow(tc.row...))
 			r.mock.ExpectCommit()
 		}
 		expect()
