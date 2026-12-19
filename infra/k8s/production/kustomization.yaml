@@ -94,7 +94,7 @@ images:
 - digest: sha256:886b9c832b1d59c3d3cd8c7bd541a545baafab8420058dbba7e4dcfcf81e70d7
   name: pravara-landing
   newName: ghcr.io/madfam-org/pravara-landing
-- digest: sha256:788008fbee28506d96c9423bbf146ce9d5b68f46fda636ddb404c7718429f158
+- digest: sha256:dff8326115fb8fe7b9ee0438a036afd7b5c190fb1e5afd6fc9114110e41f5e42
   name: pravara-ui
   newName: ghcr.io/madfam-org/pravara-ui
 - name: redis
