@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"io"
+	"strings"
 	"testing"
 
 	"github.com/sirupsen/logrus"
@@ -114,7 +115,12 @@ func TestBambuTLSPin(t *testing.T) {
 	mqttPort, _ := sim.Ports()
 	a := NewBambuAdapter(registry.BambuA1Definition(), quietLog())
 	a.MQTTPort = mqttPort
-	a.TLSPinSHA256 = "00" + sim.CertSHA256()[2:]
+	// The certificate is random, so a fixed first byte would match the real pin one run in 256.
+	wrongByte := "00"
+	if strings.HasPrefix(sim.CertSHA256(), wrongByte) {
+		wrongByte = "01"
+	}
+	a.TLSPinSHA256 = wrongByte + sim.CertSHA256()[2:]
 	if err := a.Connect(sim.Host(), "code", "SER1"); err == nil {
 		_ = a.Disconnect()
 		t.Fatal("connected despite a wrong certificate pin")
