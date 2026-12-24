@@ -82,24 +82,24 @@ images:
 - name: postgres
   newName: docker.io/library/postgres
   newTag: 16-alpine
-- digest: sha256:280aff3a31a49caa4d71799c9e98904350f1b36077fb391a93076bc9ac0122d1
+- digest: sha256:5ece6a3b398eb74e1cd47d24de5877d58c950c311bdd45aac477cba1654c7f07
   name: pravara-admin
   newName: ghcr.io/madfam-org/pravara-admin
-- digest: sha256:56e0dd451b0b25a3c5a3497f4a3973e60bea751633d79ff08e3491597d23de56
+- digest: sha256:0ee6a52b3acda6a50228d644496ecefd53a8139fb3c796653e17c74627a8cd27
   name: pravara-api
   newName: ghcr.io/madfam-org/pravara-api
 - digest: sha256:a6653a0c7e4ecc5a857e2bbac9e5ac89031db434a3f822690b84fa87ef55b728
   name: pravara-gateway
   newName: ghcr.io/madfam-org/pravara-gateway
-- digest: sha256:23222fe3218ac116397786a8662e55c40bb6d84dba872a02d1e57e0675a79eb9
+- digest: sha256:886b9c832b1d59c3d3cd8c7bd541a545baafab8420058dbba7e4dcfcf81e70d7
   name: pravara-landing
   newName: ghcr.io/madfam-org/pravara-landing
-- digest: sha256:63fc7c4071d7d3aa46ef333cc980d28df46937453eeec8e479e3831cbe7b0be2
+- digest: sha256:dff8326115fb8fe7b9ee0438a036afd7b5c190fb1e5afd6fc9114110e41f5e42
   name: pravara-ui
   newName: ghcr.io/madfam-org/pravara-ui
 - name: redis
   newName: docker.io/library/redis
   newTag: 7-alpine
-- digest: sha256:af3cf14a22a155e375843fd38b1fc417ed9ddba60c44e4b552dbc82ef4b9d6c0
+- digest: sha256:09cfbe13b07af8837721e7ef908b2ce2d0b1b9cd779a637baa00bd46cc910756
   name: telemetry-worker
   newName: ghcr.io/madfam-org/telemetry-worker

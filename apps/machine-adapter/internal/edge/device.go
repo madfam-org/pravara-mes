@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"math"
 	"path"
+	"slices"
 	"sort"
 	"sync"
 	"time"
@@ -156,6 +157,11 @@ func (d *device) birthMetricsLocked(now time.Time) ([]*pb.Payload_Metric, error)
 
 // metricsLocked builds metrics for names from the current values. Caller holds d.mu.
 func (d *device) metricsLocked(names []sparkplug.MetricName, now time.Time) ([]*pb.Payload_Metric, error) {
+	// The host binds a job status to the job ID from the same report.
+	// A changed status still needs its job ID when the ID is unchanged.
+	if slices.Contains(names, sparkplug.MetricJobStatus) && !slices.Contains(names, sparkplug.MetricJobID) {
+		names = append(slices.Clone(names), sparkplug.MetricJobID)
+	}
 	out := make([]*pb.Payload_Metric, 0, len(names))
 	for _, name := range names {
 		ts := now

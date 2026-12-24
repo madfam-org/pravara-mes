@@ -142,6 +142,71 @@ definitions:
       updated_at:
         type: string
     type: object
+  github_com_madfam-org_pravara-mes_apps_pravara-api_internal_db_repositories.CountResultTotals:
+    properties:
+      adjusted:
+        type: integer
+      matched:
+        type: integer
+      needs_conversion:
+        description: Lines that moved no stock yet. A closed line stored without a
+          result counts here.
+        type: integer
+      not_stocked:
+        type: integer
+      superseded:
+        type: integer
+    required:
+    - adjusted
+    - matched
+    - needs_conversion
+    - not_stocked
+    - superseded
+    type: object
+  github_com_madfam-org_pravara-mes_apps_pravara-api_internal_db_repositories.CountTotals:
+    properties:
+      last_closed_count_on:
+        description: 'UTC day the last closed count began: the earliest counted_at
+          of its lines. Null when no closed count has a line.'
+        format: date
+        type: string
+        x-nullable: true
+      last_count_is_opening:
+        description: Whether the last closed count is the opening count. Null when
+          there is none.
+        type: boolean
+        x-nullable: true
+      last_count_lines:
+        $ref: '#/definitions/github_com_madfam-org_pravara-mes_apps_pravara-api_internal_db_repositories.CountResultTotals'
+      last_count_on:
+        description: 'UTC day of the stalest active material: each one''s latest counted_at
+          over closed counts, then the oldest of those. Null when an active material
+          was never counted or none is active.'
+        format: date
+        type: string
+        x-nullable: true
+      materials_never_counted:
+        description: Active materials with no line in any closed count.
+        type: integer
+      materials_without_line:
+        description: Active materials with no line in the last closed count (all of
+          them when there is none).
+        type: integer
+      open_conversion_gaps:
+        type: integer
+      registered_materials:
+        description: Active materials of the registry.
+        type: integer
+    required:
+    - last_closed_count_on
+    - last_count_is_opening
+    - last_count_lines
+    - last_count_on
+    - materials_never_counted
+    - materials_without_line
+    - open_conversion_gaps
+    - registered_materials
+    type: object
   github_com_madfam-org_pravara-mes_apps_pravara-api_internal_db_repositories.GenealogyTree:
     properties:
       bom_items:
@@ -1156,6 +1221,13 @@ definitions:
       total:
         type: integer
     type: object
+  internal_api.LowStockCountResponse:
+    properties:
+      total:
+        type: integer
+    required:
+    - total
+    type: object
   internal_api.MaterialDetail:
     properties:
       active:
@@ -2080,7 +2152,7 @@ definitions:
 host: localhost:4500
 info:
   contact:
-    email: support@pravara.io
+    email: support@madfam.io
     name: PravaraMES Team
     url: https://github.com/madfam-org/pravara-mes
   description: |-
@@ -2224,6 +2296,12 @@ paths:
             type: object
         "401":
           description: Unauthorized
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "404":
+          description: Machine not found
           schema:
             additionalProperties:
               type: string
@@ -2462,6 +2540,12 @@ paths:
             additionalProperties:
               type: string
             type: object
+        "404":
+          description: Referenced row not found
+          schema:
+            additionalProperties:
+              type: string
+            type: object
         "500":
           description: Internal server error
           schema:
@@ -2542,7 +2626,7 @@ paths:
               type: string
             type: object
         "404":
-          description: Record not found
+          description: Record or a referenced row not found
           schema:
             additionalProperties:
               type: string
@@ -2592,7 +2676,7 @@ paths:
               type: string
             type: object
         "404":
-          description: Record not found
+          description: Record or sealing user not found
           schema:
             additionalProperties:
               type: string
@@ -2821,6 +2905,30 @@ paths:
       summary: Open a physical count
       tags:
       - inventory
+  /inventory/counts/summary:
+    get:
+      description: 'Totals and dates only, never rows; days are UTC and only closed
+        counts are read. last_count_on is as old as the stalest active material: each
+        one''s latest counted_at, then the oldest of those; null when an active material
+        was never counted or none is active. materials_never_counted counts active
+        materials with no line in any closed count. The last closed count is the one,
+        with at least one line, that was counted last (greatest counted_at of its
+        lines; then closed_at, then id): last_closed_count_on is the day of its earliest
+        counted_at, last_count_is_opening and last_count_lines describe it, and materials_without_line
+        counts active materials with no line in it. registered_materials counts active
+        materials. Same body as the MCP tool mes_count_totals.'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/github_com_madfam-org_pravara-mes_apps_pravara-api_internal_db_repositories.CountTotals'
+      security:
+      - BearerAuth: []
+      summary: Summarize the physical counts
+      tags:
+      - inventory
   /inventory/counts/{id}:
     get:
       parameters:
@@ -2939,6 +3047,40 @@ paths:
       security:
       - BearerAuth: []
       summary: Record a counted material
+      tags:
+      - inventory
+  /inventory/low-stock/count:
+    get:
+      description: Counts items with a positive reorder point whose available quantity
+        is at or below it in the authenticated tenant.
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/internal_api.LowStockCountResponse'
+        "401":
+          description: authentication required
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "403":
+          description: operator inventory access required
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "500":
+          description: could not count low-stock inventory
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+      security:
+      - BearerAuth: []
+      summary: Count actionable low-stock inventory items
       tags:
       - inventory
   /inventory/materials:
@@ -4044,6 +4186,12 @@ paths:
             additionalProperties:
               type: string
             type: object
+        "404":
+          description: Machine or assigned user not found
+          schema:
+            additionalProperties:
+              type: string
+            type: object
         "500":
           description: Internal server error
           schema:
@@ -4164,7 +4312,7 @@ paths:
               type: string
             type: object
         "404":
-          description: Schedule not found
+          description: Schedule or assigned user not found
           schema:
             additionalProperties:
               type: string
@@ -4256,6 +4404,12 @@ paths:
             additionalProperties:
               type: string
             type: object
+        "404":
+          description: Machine, schedule or assigned user not found
+          schema:
+            additionalProperties:
+              type: string
+            type: object
         "500":
           description: Internal server error
           schema:
@@ -4336,7 +4490,7 @@ paths:
               type: string
             type: object
         "404":
-          description: Work order not found
+          description: Work order or assigned user not found
           schema:
             additionalProperties:
               type: string
@@ -5218,6 +5372,12 @@ paths:
             additionalProperties:
               type: string
             type: object
+        "404":
+          description: Referenced order not found
+          schema:
+            additionalProperties:
+              type: string
+            type: object
         "500":
           description: Internal server error
           schema:
@@ -5447,6 +5607,12 @@ paths:
             additionalProperties:
               type: string
             type: object
+        "404":
+          description: Referenced order, task, machine, batch lot or user not found
+          schema:
+            additionalProperties:
+              type: string
+            type: object
         "500":
           description: Internal server error
           schema:
@@ -5567,7 +5733,7 @@ paths:
               type: string
             type: object
         "404":
-          description: Certificate not found
+          description: Certificate or referenced user not found
           schema:
             additionalProperties:
               type: string
@@ -5667,6 +5833,12 @@ paths:
             type: object
         "401":
           description: Unauthorized
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "404":
+          description: Referenced order, task, machine or inspector not found
           schema:
             additionalProperties:
               type: string
@@ -5791,7 +5963,7 @@ paths:
               type: string
             type: object
         "404":
-          description: Inspection not found
+          description: Inspection, inspector or certificate not found
           schema:
             additionalProperties:
               type: string
@@ -5838,7 +6010,7 @@ paths:
               type: string
             type: object
         "404":
-          description: Inspection not found
+          description: Inspection or certificate not found
           schema:
             additionalProperties:
               type: string
@@ -5942,6 +6114,12 @@ paths:
             type: object
         "401":
           description: Unauthorized
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "404":
+          description: Referenced order, order item, machine or user not found
           schema:
             additionalProperties:
               type: string
@@ -6066,7 +6244,7 @@ paths:
               type: string
             type: object
         "404":
-          description: Task not found
+          description: Task, or a referenced row, not found
           schema:
             additionalProperties:
               type: string
@@ -6115,7 +6293,7 @@ paths:
               type: string
             type: object
         "404":
-          description: Task not found
+          description: Task, or a referenced row, not found
           schema:
             additionalProperties:
               type: string
@@ -6394,6 +6572,12 @@ paths:
             type: object
         "401":
           description: Unauthorized
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "404":
+          description: Machine not found
           schema:
             additionalProperties:
               type: string

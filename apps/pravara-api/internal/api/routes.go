@@ -94,10 +94,10 @@ func RegisterRoutesAll(router *gin.Engine, database *db.DB, cfg *config.Config, 
 		healthHandler.WithSchemaGuard(guard, mode == config.SchemaGuardEnforce)
 	}
 	orderHandler := NewOrderHandler(orderRepo, orderItemRepo, log)
-	taskHandler := NewTaskHandler(taskRepo, log)
+	taskHandler := NewTaskHandler(taskRepo, tdb, log)
 	machineHandler := NewMachineHandler(machineRepo, telemetryRepo, log)
 	machineHandler.SetCommandLedger(taskCmdRepo)
-	telemetryHandler := NewTelemetryHandler(telemetryRepo, log)
+	telemetryHandler := NewTelemetryHandler(telemetryRepo, machineRepo, log)
 	webhookHandler := NewWebhookHandler(orderRepo, orderItemRepo, log, cfg.Cotiza.WebhookSecret)
 	tezcaSvc := services.NewTezcaService(cfg.Tezca, log)
 	tezcaWebhookHandler := NewTezcaWebhookHandler(log, cfg.Tezca.WebhookSecret, tezcaSvc)
@@ -106,15 +106,15 @@ func RegisterRoutesAll(router *gin.Engine, database *db.DB, cfg *config.Config, 
 	invoiceRepo := billing.NewInvoiceRepository(tdb)
 	dhanamWebhookHandler := billing.NewWebhookHandler(invoiceRepo, cfg.Dhanam.WebhookSecret, log)
 	realtimeHandler := NewRealtimeHandler(&cfg.Centrifugo, log)
-	qualityHandler := NewQualityHandler(qualityCertRepo, inspectionRepo, batchLotRepo, log)
+	qualityHandler := NewQualityHandler(qualityCertRepo, inspectionRepo, batchLotRepo, tdb, log)
 
 	// Phase 2.6+ handlers
-	analyticsHandler := NewAnalyticsHandler(oeeRepo, log)
-	maintenanceHandler := NewMaintenanceHandler(maintRepo, log)
+	analyticsHandler := NewAnalyticsHandler(oeeRepo, tdb, log)
+	maintenanceHandler := NewMaintenanceHandler(maintRepo, machineRepo, tdb, log)
 	productHandler := NewProductHandler(productRepo, log)
-	genealogyHandler := NewGenealogyHandler(genealogyRepo, log)
-	wiHandler := NewWorkInstructionHandler(wiRepo, log)
-	spcHandler := NewSPCHandler(spcRepo, log)
+	genealogyHandler := NewGenealogyHandler(genealogyRepo, tdb, log)
+	wiHandler := NewWorkInstructionHandler(wiRepo, tdb, log)
+	spcHandler := NewSPCHandler(spcRepo, tdb, log)
 	inventoryHandler := NewInventoryHandler(inventoryRepo, log)
 	inventoryHandler.SetMaterialRepository(repositories.NewMaterialRepository(tdb))
 	consumptionService := services.NewConsumptionService(tdb, consumptionRepo, genealogyRepo, log)
@@ -219,7 +219,8 @@ func RegisterRoutesAll(router *gin.Engine, database *db.DB, cfg *config.Config, 
 	// Native MCP (RFC 0051): POST /mcp, off unless PRAVARA_MCP_ENABLED is set
 	// (mcp_routes.go). Janua machine tokens with pravara-cogs:read only.
 	// =========================================================================
-	registerMCPRoutes(router, database, verifier, cfg, log, consumptionRepo, inventoryRepo)
+	registerMCPRoutes(router, database, verifier, cfg, log, consumptionRepo, inventoryRepo,
+		repositories.NewCountRepository(tdb))
 
 	// =========================================================================
 	// Determine auth middleware: dual API key + JWT if apikey repo available
@@ -408,6 +409,7 @@ func RegisterRoutesAll(router *gin.Engine, database *db.DB, cfg *config.Config, 
 			inventory.GET("", inventoryHandler.ListItems)
 			inventory.POST("", inventoryHandler.CreateItem)
 			inventory.GET("/low-stock", inventoryHandler.GetLowStock)
+			inventory.GET("/low-stock/count", inventoryHandler.GetLowStockCount)
 			// RFC 0058 writes: people with an inventory role only
 			// (middleware.RequireInventoryWriter); reads stay open to the tenant.
 			invWrite := middleware.RequireInventoryWriter()
@@ -426,6 +428,7 @@ func RegisterRoutesAll(router *gin.Engine, database *db.DB, cfg *config.Config, 
 			inventory.GET("/receipts/:id", inventoryRecords.GetReceipt)
 			inventory.GET("/counts", inventoryRecords.ListCounts)
 			inventory.POST("/counts", append(invWrite, inventoryRecords.CreateCount)...)
+			inventory.GET("/counts/summary", inventoryRecords.CountSummary)
 			inventory.GET("/counts/:id", inventoryRecords.GetCount)
 			inventory.POST("/counts/:id/lines", append(invWrite, inventoryRecords.RecordCountLine)...)
 			inventory.POST("/counts/:id/close", append(invWrite, inventoryRecords.CloseCount)...)
@@ -433,6 +436,14 @@ func RegisterRoutesAll(router *gin.Engine, database *db.DB, cfg *config.Config, 
 			inventory.PATCH("/:id", inventoryHandler.UpdateItem)
 			inventory.POST("/:id/adjust", inventoryHandler.AdjustItem)
 		}
+
+		// Job clocks expose recorded machine evidence to downstream readers.
+		actualsHandler := &jobActualsHandler{
+			prints: consumptionRepo, dispatch: repositories.NewDispatchRepository(tdb),
+			passports: repositories.NewPassportRepository(tdb), sources: repositories.NewDispatchSources(tdb),
+			log: log,
+		}
+		v1.GET("/jobs/:kind/:id/actuals", actualsHandler.get)
 
 		// Job consumption (quantities only): consumption_handlers.go
 		v1.GET("/jobs/consumption", consumptionHandler.List)
@@ -447,13 +458,15 @@ func RegisterRoutesAll(router *gin.Engine, database *db.DB, cfg *config.Config, 
 		registerDispatchRoutes(v1, database, cfg, log, publisher, deps.Dispatch)
 		// --- end fabrication dispatch ---
 
-		// Factory layout endpoints (proxy to viz-engine)
+		// Factory layout endpoints. /active reads the tenant's layout; the
+		// others answer 503 until the layout service is tenant-aware
+		// (layout_handlers.go).
 		layouts := v1.Group("/layouts")
 		{
 			layouts.GET("/active", handleGetActiveLayout(database, log))
-			layouts.GET("", handleProxyLayouts(log))
-			layouts.GET("/:id", handleProxyLayout(log))
-			layouts.PUT("/:id", handleProxyLayoutUpdate(log))
+			layouts.GET("", handleLayoutServiceUnavailable())
+			layouts.GET("/:id", handleLayoutServiceUnavailable())
+			layouts.PUT("/:id", handleLayoutServiceUnavailable())
 		}
 
 		// 3D model endpoints (proxy to viz-engine)

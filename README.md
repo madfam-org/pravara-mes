@@ -317,7 +317,7 @@ HMAC-SHA256 signature header.
 
 | Method | Endpoint | Signature header | Description |
 |--------|----------|------------------|-------------|
-| POST | `/v1/webhooks/cotiza` | `X-Cotiza-Signature` | Cotiza order events (`order.created`/`confirmed`/`updated`/`cancelled`). **Contract drift:** Cotiza's dispatcher does not call this route; see [Related repositories / contracts](#related-repositories--contracts) |
+| POST | `/v1/webhooks/cotiza` | `X-Cotiza-Signature` | Cotiza order events (`order.created`/`confirmed`/`updated`/`cancelled`), idempotent on `order.id`. Wire contract: [docs/contracts/cotiza-order-intake.v1.json](docs/contracts/cotiza-order-intake.v1.json); see [Related repositories / contracts](#related-repositories--contracts) |
 | POST | `/v1/webhooks/dhanam` | `X-Dhanam-Signature` | Dhanam billing events |
 | POST | `/v1/webhooks/forgesight` | `X-ForgeSight-Signature` | ForgeSight benchmark events, **reference only**: each item is logged and counted (`pravara_api_forgesight_reference_items_total`); inventory `unit_cost`, stock and items are never written from it |
 | POST | `/v1/webhooks/tezca` | `X-Tezca-Signature` (`sha256=<hex>`) | Tezca law-change notifications |
@@ -404,6 +404,7 @@ Quantities only, no cost. Material code registry with aliases and unit conversio
 | GET, POST | `/v1/inventory/receipts` | List / record receipts |
 | GET | `/v1/inventory/receipts/:id` | One receipt |
 | GET, POST | `/v1/inventory/counts` | List / open physical counts (one opening count per tenant) |
+| GET | `/v1/inventory/counts/summary` | How long ago stock was counted (the stalest active material) and how the last count ended (totals and dates, no rows) |
 | GET | `/v1/inventory/counts/:id` | A count with its lines |
 | POST | `/v1/inventory/counts/:id/lines` | Record a counted material |
 | POST | `/v1/inventory/counts/:id/close` | Close: post differences (idempotent) |
@@ -420,8 +421,9 @@ Pravara pushes each completed job's material consumption to Dhanam's `POST /v1/c
 |------|--------------|---------|
 | `mes_job_consumption(from, to, task_id?, order_id?, engagement_slug?, limit?, offset?)` | `GET /v1/jobs/consumption` | Per-job material and machine-minute quantities with the material's registry code and the order's engagement slug (no `recorded_by`) |
 | `mes_inventory_levels(material_code?, limit?, offset?)` | `GET /v1/inventory` | On hand, reserved, available and reorder point per SKU, with its material registry code (no unit cost or currency) |
+| `mes_count_totals()` | `GET /v1/inventory/counts/summary` | The day of the stalest active material, the last closed count's day and lines per result, active materials, those never counted and those not in that count, open conversion gaps (totals and dates only) |
 
-Tool names use underscores (Claude accepts only `^[a-zA-Z0-9_-]{1,64}$`); each title carries the RFC 0051 name (`mes.job_consumption`, `mes.inventory_levels`). No write tools. One `mcp.call` audit line per request (client, tool, outcome, latency, `args_sha256`; never the arguments); per-client rate limit `PRAVARA_MCP_RATE_PER_MINUTE` (60) / `PRAVARA_MCP_BURST` (10).
+Tool names use underscores (Claude accepts only `^[a-zA-Z0-9_-]{1,64}$`); each title carries the catalog name (`mes.job_consumption`, `mes.inventory_levels`, `mes.count_totals`). No write tools. One `mcp.call` audit line per request (client, tool, outcome, latency, `args_sha256`; never the arguments); per-client rate limit `PRAVARA_MCP_RATE_PER_MINUTE` (60) / `PRAVARA_MCP_BURST` (10).
 
 #### Kanban-Machine Automation
 
@@ -869,7 +871,7 @@ infra/k8s/production` is break-glass only.
 | Contract | Pravara side | Other side |
 |----------|--------------|------------|
 | Operator and API auth (Janua OIDC, RS256 via JWKS, audience checked; API keys run alongside) | `apps/pravara-api/internal/auth/oidc.go`, `internal/middleware/` | [janua `docs/guides/ECOSYSTEM_INTEGRATION.md`](https://github.com/madfam-org/janua/blob/main/docs/guides/ECOSYSTEM_INTEGRATION.md) |
-| Cotiza → Pravara fabrication dispatch (**drifted**) | `POST /v1/webhooks/cotiza`, `X-Cotiza-Signature` (`internal/api/webhook_handlers.go`) | [digifab-quoting `pravara-dispatch.service.ts`](https://github.com/madfam-org/digifab-quoting/blob/main/apps/api/src/integrations/pravara/pravara-dispatch.service.ts) POSTs `/api/v1/mes/jobs` with `x-webhook-signature`. Its drift note: [digifab-quoting `AGENTS.md`](https://github.com/madfam-org/digifab-quoting/blob/main/AGENTS.md#related-repositories--contracts) |
+| Cotiza → Pravara order intake (accepted quote becomes an order) | `POST /v1/webhooks/cotiza` with Cotiza's Janua machine token (`pravara-mes:jobs`) and `X-Cotiza-Signature` (`internal/api/webhook_handlers.go`); wire contract [docs/contracts/cotiza-order-intake.v1.json](docs/contracts/cotiza-order-intake.v1.json), held by `internal/api/cotiza_intake_contract_test.go` | [digifab-quoting `pravara-dispatch.service.ts`](https://github.com/madfam-org/digifab-quoting/blob/main/apps/api/src/integrations/pravara/pravara-dispatch.service.ts), written against a verbatim copy of the same file. Until Cotiza's sender change is live it still posts the old route ([ROADMAP item 1](./ROADMAP.md#pending-work-and-roadmap-ahead)) |
 | Pravara → PhyndCRM fabrication status (**header drift**) | outbound webhook subscriptions, `X-Pravara-Signature: sha256=<hex>` (`internal/services/webhook_dispatcher.go`) | [phynd-crm `/api/webhooks/pravara`](https://github.com/madfam-org/phynd-crm/blob/main/apps/web/src/app/api/webhooks/pravara/route.ts) verifies `x-webhook-signature`; event names: [phynd-crm `docs/ENGAGEMENT_EVENT_TAXONOMY.md`](https://github.com/madfam-org/phynd-crm/blob/main/docs/ENGAGEMENT_EVENT_TAXONOMY.md) |
 | Tezca → Pravara law-change webhook | `POST /v1/webhooks/tezca`, `X-Tezca-Signature: sha256=<hex>` | [tezca `apps/api/tasks.py`](https://github.com/madfam-org/tezca/blob/main/apps/api/tasks.py) (signs and delivers) |
 | Forj → Pravara orders; Pravara → Forj status | `POST /v1/orders` with an API key; `order.status_changed` and `task.assignment_failed` via webhook subscriptions (`X-Pravara-Signature`) | forj (private repository) |
@@ -924,3 +926,7 @@ make dev
 Licensed under the GNU Affero General Public License v3.0 (AGPL-3.0). See [LICENSE](LICENSE).
 
 Copyright (c) 2026 MADFAM.
+
+## Capability inventory
+
+[Capability inventory](docs/capability-inventory.json) lists source-reviewed user tasks, entry points and supporting implementation. Coverage is partial.

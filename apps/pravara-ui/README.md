@@ -111,6 +111,18 @@ Centrifugo WebSocket client subscribes to tenant-scoped channels for live data.
 ### shadcn/ui
 UI components built on Radix primitives with Tailwind CSS styling.
 
+### 3D views and device capability
+The factory floor, the G-code viewer and the multi-tool view ask the MADFAM
+scene tier (`@madfam/scene-tier`, vendored unedited in `lib/scene-tier-vendor/`
+with `SOURCE.json`; re-vendor with solarpunk-foundry's
+`packages/scene-tier/scripts/vendor-scene-tier.sh`) through `lib/scene-tier.ts`
+and `hooks/useToolCapability.ts` (added 2026-12-18). They are tools, so they use
+its capability half: a device with no WebGL2 or only a software renderer gets a
+plain sentence instead of the canvas; a light device draws at pixel ratio 1;
+reduced motion stops idle animations and camera easing and never hides a view.
+`lib/__tests__/scene-tier.test.ts` fails on any other WebGL probe or
+pointer/`deviceMemory`/`hardwareConcurrency`/Save-Data quality guess.
+
 ## Development
 
 ```bash

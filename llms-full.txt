@@ -42,9 +42,9 @@ gap or incident link.
   Dhanam, ForgeSight and Tezca. Native MCP `POST /mcp`
   (`internal/mcp`, `internal/api/mcp_*.go`): off unless
   `PRAVARA_MCP_ENABLED=true` (the owner turns it on); Janua machine tokens
-  with `pravara-cogs:read` only; read tools `mes_job_consumption` and
-  `mes_inventory_levels` (quantities only, no money), each the same read as
-  its HTTP route; coverage contract `MCPCoverage()` with a CI drift guard.
+  with `pravara-cogs:read` only; read tools `mes_job_consumption`,
+  `mes_inventory_levels` and `mes_count_totals` (quantities only, no money),
+  each the same read as its HTTP route; coverage contract `MCPCoverage()` with a CI drift guard.
   See `docs/operations/native-mcp.md`. Cost events
   (`internal/costevents`): job consumption pushed to Dhanam's
   `POST /v1/cost-events` as quantity-only `consumption` events (source
@@ -88,8 +88,9 @@ known failures are tracked in the pending-work list below.
 
 README.md «Related repositories / contracts» is the table. It links the doc
 that defines each contract on the other side (Janua, digifab-quoting/Cotiza,
-phynd-crm, tezca, enclii). Two contracts have known drift: Cotiza → Pravara
-dispatch, and the Pravara → PhyndCRM signature header.
+phynd-crm, tezca, enclii). Cotiza → Pravara order intake has a shared wire
+contract, docs/contracts/cotiza-order-intake.v1.json, whose Cotiza side is not
+yet switched. The Pravara → PhyndCRM signature header has known drift.
 
 ## Pending work and roadmap
 
