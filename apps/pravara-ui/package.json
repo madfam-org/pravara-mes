@@ -15,7 +15,7 @@
     "postcss": "^8.5.10",
     "follow-redirects": "^1.16.2",
     "dompurify": "^3.5.0",
-    "axios": "^1.15.0",
+    "axios": "^1.22.0",
     "micromatch": { "picomatch": "2.3.2" },
     "anymatch": { "picomatch": "2.3.2" },
     "readdirp": { "picomatch": "2.3.2" },
