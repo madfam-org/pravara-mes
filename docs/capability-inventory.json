@@ -4,8 +4,8 @@
   "service": "pravara-mes",
   "owner": "pravara-mes",
   "coverage": "partial",
-  "source_revision": "ed6a005d4c9deafc6d5669fce69a15a1c20fa795",
-  "observed_at": "2026-12-09T18:16:41+00:00",
+  "source_revision": "87ccd460dab70021c30a9bcc3cc63111bf22fa74",
+  "observed_at": "2026-12-28T08:41:51+00:00",
   "capabilities": [
     {
       "id": "machines",
@@ -13,7 +13,7 @@
       "job": "Localizar máquinas del taller y abrir su detalle.",
       "audience": "product_users",
       "lifecycle": "implemented",
-      "evidence_url": "https://github.com/madfam-org/pravara-mes/blob/ed6a005d4c9deafc6d5669fce69a15a1c20fa795/apps/pravara-ui/app/%28protected%29/machines/page.tsx",
+      "evidence_url": "https://github.com/madfam-org/pravara-mes/blob/87ccd460dab70021c30a9bcc3cc63111bf22fa74/apps/pravara-ui/app/%28protected%29/machines/page.tsx#L51-L70",
       "surfaces": [
         {
           "kind": "browser",
@@ -21,7 +21,8 @@
           "action": "read",
           "access": "authorized_workspace",
           "observed": "source_reviewed",
-          "evidence_url": "https://github.com/madfam-org/pravara-mes/blob/ed6a005d4c9deafc6d5669fce69a15a1c20fa795/apps/pravara-ui/app/%28protected%29/machines/page.tsx"
+          "evidence_url": "https://github.com/madfam-org/pravara-mes/blob/87ccd460dab70021c30a9bcc3cc63111bf22fa74/apps/pravara-ui/app/%28protected%29/machines/page.tsx#L51-L70",
+          "first_action": "Abrir la lista de máquinas y seleccionar una ficha del taller."
         }
       ],
       "offers": []
@@ -32,7 +33,7 @@
       "job": "Revisar la lista de órdenes del taller.",
       "audience": "product_users",
       "lifecycle": "implemented",
-      "evidence_url": "https://github.com/madfam-org/pravara-mes/blob/ed6a005d4c9deafc6d5669fce69a15a1c20fa795/apps/pravara-ui/app/%28protected%29/orders/page.tsx",
+      "evidence_url": "https://github.com/madfam-org/pravara-mes/blob/87ccd460dab70021c30a9bcc3cc63111bf22fa74/apps/pravara-ui/app/%28protected%29/orders/page.tsx#L75-L94",
       "surfaces": [
         {
           "kind": "browser",
@@ -40,7 +41,8 @@
           "action": "read",
           "access": "authorized_workspace",
           "observed": "source_reviewed",
-          "evidence_url": "https://github.com/madfam-org/pravara-mes/blob/ed6a005d4c9deafc6d5669fce69a15a1c20fa795/apps/pravara-ui/app/%28protected%29/orders/page.tsx"
+          "evidence_url": "https://github.com/madfam-org/pravara-mes/blob/87ccd460dab70021c30a9bcc3cc63111bf22fa74/apps/pravara-ui/app/%28protected%29/orders/page.tsx#L75-L94",
+          "first_action": "Abrir la lista de órdenes de la organización."
         }
       ],
       "offers": []
@@ -51,7 +53,7 @@
       "job": "Revisar las órdenes en el tablero de producción.",
       "audience": "product_users",
       "lifecycle": "implemented",
-      "evidence_url": "https://github.com/madfam-org/pravara-mes/blob/ed6a005d4c9deafc6d5669fce69a15a1c20fa795/apps/pravara-ui/app/%28protected%29/kanban/page.tsx",
+      "evidence_url": "https://github.com/madfam-org/pravara-mes/blob/87ccd460dab70021c30a9bcc3cc63111bf22fa74/apps/pravara-ui/app/%28protected%29/kanban/page.tsx#L16-L30",
       "surfaces": [
         {
           "kind": "browser",
@@ -59,7 +61,8 @@
           "action": "read",
           "access": "authorized_workspace",
           "observed": "source_reviewed",
-          "evidence_url": "https://github.com/madfam-org/pravara-mes/blob/ed6a005d4c9deafc6d5669fce69a15a1c20fa795/apps/pravara-ui/app/%28protected%29/kanban/page.tsx"
+          "evidence_url": "https://github.com/madfam-org/pravara-mes/blob/87ccd460dab70021c30a9bcc3cc63111bf22fa74/apps/pravara-ui/app/%28protected%29/kanban/page.tsx#L16-L30",
+          "first_action": "Revisar las tareas por columna en el tablero."
         }
       ],
       "offers": []
@@ -70,7 +73,7 @@
       "job": "Revisar existencias y abrir la ficha del material.",
       "audience": "product_users",
       "lifecycle": "implemented",
-      "evidence_url": "https://github.com/madfam-org/pravara-mes/blob/ed6a005d4c9deafc6d5669fce69a15a1c20fa795/apps/pravara-ui/app/%28protected%29/inventory/materials/page.tsx",
+      "evidence_url": "https://github.com/madfam-org/pravara-mes/blob/87ccd460dab70021c30a9bcc3cc63111bf22fa74/apps/pravara-ui/app/%28protected%29/inventory/materials/page.tsx#L51-L54",
       "surfaces": [
         {
           "kind": "browser",
@@ -78,7 +81,16 @@
           "action": "read",
           "access": "authorized_workspace",
           "observed": "source_reviewed",
-          "evidence_url": "https://github.com/madfam-org/pravara-mes/blob/ed6a005d4c9deafc6d5669fce69a15a1c20fa795/apps/pravara-ui/app/%28protected%29/inventory/materials/page.tsx"
+          "evidence_url": "https://github.com/madfam-org/pravara-mes/blob/87ccd460dab70021c30a9bcc3cc63111bf22fa74/apps/pravara-ui/app/%28protected%29/inventory/materials/page.tsx#L51-L54",
+          "first_action": "Buscar un material por texto, categoría o estado."
+        },
+        {
+          "kind": "api",
+          "entry": "GET /v1/inventory/materials",
+          "action": "read",
+          "access": "authorized_workspace",
+          "observed": "source_reviewed",
+          "evidence_url": "https://github.com/madfam-org/pravara-mes/blob/87ccd460dab70021c30a9bcc3cc63111bf22fa74/apps/pravara-api/internal/api/inventory_registry_handlers.go#L180-L198"
         }
       ],
       "offers": []
@@ -89,7 +101,7 @@
       "job": "Explorar los registros de genealogía del lote.",
       "audience": "product_users",
       "lifecycle": "implemented",
-      "evidence_url": "https://github.com/madfam-org/pravara-mes/blob/ed6a005d4c9deafc6d5669fce69a15a1c20fa795/apps/pravara-ui/app/%28protected%29/genealogy/page.tsx",
+      "evidence_url": "https://github.com/madfam-org/pravara-mes/blob/87ccd460dab70021c30a9bcc3cc63111bf22fa74/apps/pravara-ui/app/%28protected%29/genealogy/page.tsx#L39-L47",
       "surfaces": [
         {
           "kind": "browser",
@@ -97,7 +109,8 @@
           "action": "read",
           "access": "authorized_workspace",
           "observed": "source_reviewed",
-          "evidence_url": "https://github.com/madfam-org/pravara-mes/blob/ed6a005d4c9deafc6d5669fce69a15a1c20fa795/apps/pravara-ui/app/%28protected%29/genealogy/page.tsx"
+          "evidence_url": "https://github.com/madfam-org/pravara-mes/blob/87ccd460dab70021c30a9bcc3cc63111bf22fa74/apps/pravara-ui/app/%28protected%29/genealogy/page.tsx#L39-L47",
+          "first_action": "Abrir el registro de genealogía y localizar el lote de interés."
         }
       ],
       "offers": []
@@ -108,7 +121,7 @@
       "job": "Revisar el estado del mantenimiento en el taller.",
       "audience": "product_users",
       "lifecycle": "implemented",
-      "evidence_url": "https://github.com/madfam-org/pravara-mes/blob/ed6a005d4c9deafc6d5669fce69a15a1c20fa795/apps/pravara-ui/app/%28protected%29/maintenance/page.tsx",
+      "evidence_url": "https://github.com/madfam-org/pravara-mes/blob/87ccd460dab70021c30a9bcc3cc63111bf22fa74/apps/pravara-ui/app/%28protected%29/maintenance/page.tsx#L50-L76",
       "surfaces": [
         {
           "kind": "browser",
@@ -116,7 +129,8 @@
           "action": "read",
           "access": "authorized_workspace",
           "observed": "source_reviewed",
-          "evidence_url": "https://github.com/madfam-org/pravara-mes/blob/ed6a005d4c9deafc6d5669fce69a15a1c20fa795/apps/pravara-ui/app/%28protected%29/maintenance/page.tsx"
+          "evidence_url": "https://github.com/madfam-org/pravara-mes/blob/87ccd460dab70021c30a9bcc3cc63111bf22fa74/apps/pravara-ui/app/%28protected%29/maintenance/page.tsx#L50-L76",
+          "first_action": "Consultar el calendario y las órdenes de mantenimiento."
         }
       ],
       "offers": []
@@ -127,7 +141,7 @@
       "job": "Acceder a las instrucciones de operación.",
       "audience": "product_users",
       "lifecycle": "implemented",
-      "evidence_url": "https://github.com/madfam-org/pravara-mes/blob/ed6a005d4c9deafc6d5669fce69a15a1c20fa795/apps/pravara-ui/app/%28protected%29/work-instructions/page.tsx",
+      "evidence_url": "https://github.com/madfam-org/pravara-mes/blob/87ccd460dab70021c30a9bcc3cc63111bf22fa74/apps/pravara-ui/app/%28protected%29/work-instructions/page.tsx#L67-L78",
       "surfaces": [
         {
           "kind": "browser",
@@ -135,7 +149,8 @@
           "action": "read",
           "access": "authorized_workspace",
           "observed": "source_reviewed",
-          "evidence_url": "https://github.com/madfam-org/pravara-mes/blob/ed6a005d4c9deafc6d5669fce69a15a1c20fa795/apps/pravara-ui/app/%28protected%29/work-instructions/page.tsx"
+          "evidence_url": "https://github.com/madfam-org/pravara-mes/blob/87ccd460dab70021c30a9bcc3cc63111bf22fa74/apps/pravara-ui/app/%28protected%29/work-instructions/page.tsx#L67-L78",
+          "first_action": "Abrir la lista de instrucciones del taller."
         }
       ],
       "offers": []
@@ -146,7 +161,7 @@
       "job": "Revisar los indicadores de la operación.",
       "audience": "product_users",
       "lifecycle": "implemented",
-      "evidence_url": "https://github.com/madfam-org/pravara-mes/blob/ed6a005d4c9deafc6d5669fce69a15a1c20fa795/apps/pravara-ui/app/%28protected%29/analytics/page.tsx",
+      "evidence_url": "https://github.com/madfam-org/pravara-mes/blob/87ccd460dab70021c30a9bcc3cc63111bf22fa74/apps/pravara-ui/app/%28protected%29/analytics/page.tsx#L37-L66",
       "surfaces": [
         {
           "kind": "browser",
@@ -154,7 +169,8 @@
           "action": "read",
           "access": "authorized_workspace",
           "observed": "source_reviewed",
-          "evidence_url": "https://github.com/madfam-org/pravara-mes/blob/ed6a005d4c9deafc6d5669fce69a15a1c20fa795/apps/pravara-ui/app/%28protected%29/analytics/page.tsx"
+          "evidence_url": "https://github.com/madfam-org/pravara-mes/blob/87ccd460dab70021c30a9bcc3cc63111bf22fa74/apps/pravara-ui/app/%28protected%29/analytics/page.tsx#L37-L66",
+          "first_action": "Seleccionar el período y revisar los indicadores por máquina."
         }
       ],
       "offers": []
@@ -165,7 +181,7 @@
       "job": "Explorar la distribución de máquinas en la vista de fábrica.",
       "audience": "authorized_workspace",
       "lifecycle": "implemented",
-      "evidence_url": "https://github.com/madfam-org/pravara-mes/blob/ed6a005d4c9deafc6d5669fce69a15a1c20fa795/apps/pravara-ui/app/%28protected%29/factory/page.tsx",
+      "evidence_url": "https://github.com/madfam-org/pravara-mes/blob/87ccd460dab70021c30a9bcc3cc63111bf22fa74/apps/pravara-ui/app/%28protected%29/factory/page.tsx#L76-L83",
       "surfaces": [
         {
           "kind": "browser",
@@ -173,7 +189,8 @@
           "access": "authorized_workspace",
           "action": "read",
           "observed": "source_reviewed",
-          "evidence_url": "https://github.com/madfam-org/pravara-mes/blob/ed6a005d4c9deafc6d5669fce69a15a1c20fa795/apps/pravara-ui/app/%28protected%29/factory/page.tsx"
+          "evidence_url": "https://github.com/madfam-org/pravara-mes/blob/87ccd460dab70021c30a9bcc3cc63111bf22fa74/apps/pravara-ui/app/%28protected%29/factory/page.tsx#L76-L83",
+          "first_action": "Revisar el estado de las máquinas en la vista de fábrica."
         }
       ],
       "offers": []
@@ -184,7 +201,7 @@
       "job": "Consultar los registros de telemetría del taller.",
       "audience": "authorized_workspace",
       "lifecycle": "implemented",
-      "evidence_url": "https://github.com/madfam-org/pravara-mes/blob/ed6a005d4c9deafc6d5669fce69a15a1c20fa795/apps/pravara-api/internal/api/telemetry_handlers.go",
+      "evidence_url": "https://github.com/madfam-org/pravara-mes/blob/87ccd460dab70021c30a9bcc3cc63111bf22fa74/apps/pravara-api/internal/api/telemetry_handlers.go#L74-L81",
       "surfaces": [
         {
           "kind": "api",
@@ -192,7 +209,7 @@
           "access": "authorized_workspace",
           "action": "read",
           "observed": "source_reviewed",
-          "evidence_url": "https://github.com/madfam-org/pravara-mes/blob/ed6a005d4c9deafc6d5669fce69a15a1c20fa795/apps/pravara-api/internal/api/telemetry_handlers.go"
+          "evidence_url": "https://github.com/madfam-org/pravara-mes/blob/87ccd460dab70021c30a9bcc3cc63111bf22fa74/apps/pravara-api/internal/api/telemetry_handlers.go#L74-L81"
         }
       ],
       "offers": []
@@ -203,7 +220,7 @@
       "job": "Recuperar los certificados de calidad asociados a la operación.",
       "audience": "authorized_workspace",
       "lifecycle": "implemented",
-      "evidence_url": "https://github.com/madfam-org/pravara-mes/blob/ed6a005d4c9deafc6d5669fce69a15a1c20fa795/apps/pravara-api/internal/api/quality_handlers.go",
+      "evidence_url": "https://github.com/madfam-org/pravara-mes/blob/87ccd460dab70021c30a9bcc3cc63111bf22fa74/apps/pravara-api/internal/api/quality_handlers.go#L106-L124",
       "surfaces": [
         {
           "kind": "api",
@@ -211,7 +228,83 @@
           "access": "authorized_workspace",
           "action": "read",
           "observed": "source_reviewed",
-          "evidence_url": "https://github.com/madfam-org/pravara-mes/blob/ed6a005d4c9deafc6d5669fce69a15a1c20fa795/apps/pravara-api/internal/api/quality_handlers.go"
+          "evidence_url": "https://github.com/madfam-org/pravara-mes/blob/87ccd460dab70021c30a9bcc3cc63111bf22fa74/apps/pravara-api/internal/api/quality_handlers.go#L106-L124"
+        }
+      ],
+      "offers": []
+    },
+    {
+      "id": "unlinked-materials",
+      "label": "Localizar materiales sin vínculo",
+      "job": "Revisar los artículos, lotes y códigos de consumo que aún no remiten a un material del registro. La consulta limita cada lista.",
+      "audience": "authorized_workspace",
+      "lifecycle": "implemented",
+      "evidence_url": "https://github.com/madfam-org/pravara-mes/blob/87ccd460dab70021c30a9bcc3cc63111bf22fa74/apps/pravara-api/internal/api/inventory_registry_handlers.go#L387-L404",
+      "surfaces": [
+        {
+          "kind": "api",
+          "entry": "GET /v1/inventory/materials/unlinked",
+          "action": "read",
+          "access": "authorized_workspace",
+          "observed": "source_reviewed",
+          "evidence_url": "https://github.com/madfam-org/pravara-mes/blob/87ccd460dab70021c30a9bcc3cc63111bf22fa74/apps/pravara-api/internal/api/inventory_registry_handlers.go#L387-L404"
+        }
+      ],
+      "offers": []
+    },
+    {
+      "id": "conversion-gaps",
+      "label": "Revisar conversiones de unidades pendientes",
+      "job": "Localizar cantidades pendientes de conversión y distinguir las incidencias abiertas de las resueltas o sustituidas.",
+      "audience": "authorized_workspace",
+      "lifecycle": "implemented",
+      "evidence_url": "https://github.com/madfam-org/pravara-mes/blob/87ccd460dab70021c30a9bcc3cc63111bf22fa74/apps/pravara-api/internal/api/inventory_registry_handlers.go#L419-L431",
+      "surfaces": [
+        {
+          "kind": "api",
+          "entry": "GET /v1/inventory/conversion-gaps",
+          "action": "read",
+          "access": "authorized_workspace",
+          "observed": "source_reviewed",
+          "evidence_url": "https://github.com/madfam-org/pravara-mes/blob/87ccd460dab70021c30a9bcc3cc63111bf22fa74/apps/pravara-api/internal/api/inventory_registry_handlers.go#L419-L431"
+        }
+      ],
+      "offers": []
+    },
+    {
+      "id": "physical-count-summary",
+      "label": "Revisar el alcance del conteo físico",
+      "job": "Consultar las fechas y totales de los conteos cerrados y detectar materiales activos que nunca se contaron. La fecha de cobertura depende del material que lleva más tiempo sin contar.",
+      "audience": "authorized_workspace",
+      "lifecycle": "implemented",
+      "evidence_url": "https://github.com/madfam-org/pravara-mes/blob/87ccd460dab70021c30a9bcc3cc63111bf22fa74/apps/pravara-api/internal/api/inventory_receipt_handlers.go#L224-L238",
+      "surfaces": [
+        {
+          "kind": "api",
+          "entry": "GET /v1/inventory/counts/summary",
+          "action": "read",
+          "access": "authorized_workspace",
+          "observed": "source_reviewed",
+          "evidence_url": "https://github.com/madfam-org/pravara-mes/blob/87ccd460dab70021c30a9bcc3cc63111bf22fa74/apps/pravara-api/internal/api/inventory_receipt_handlers.go#L224-L238"
+        }
+      ],
+      "offers": []
+    },
+    {
+      "id": "consumption-coverage",
+      "label": "Verificar los códigos de consumo",
+      "job": "Contar los consumos de materiales que tienen un código de registro y los que siguen sin identificar. La consulta admite un período y limita la lista de códigos pendientes.",
+      "audience": "authorized_workspace",
+      "lifecycle": "implemented",
+      "evidence_url": "https://github.com/madfam-org/pravara-mes/blob/87ccd460dab70021c30a9bcc3cc63111bf22fa74/apps/pravara-api/internal/api/consumption_handlers.go#L82-L114",
+      "surfaces": [
+        {
+          "kind": "api",
+          "entry": "GET /v1/jobs/consumption/coverage",
+          "action": "read",
+          "access": "authorized_workspace",
+          "observed": "source_reviewed",
+          "evidence_url": "https://github.com/madfam-org/pravara-mes/blob/87ccd460dab70021c30a9bcc3cc63111bf22fa74/apps/pravara-api/internal/api/consumption_handlers.go#L82-L114"
         }
       ],
       "offers": []
