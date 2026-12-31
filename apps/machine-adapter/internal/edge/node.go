@@ -284,6 +284,9 @@ func (n *Node) publishDeviceBirthLocked(d *device, now time.Time) error {
 		d.mu.Unlock()
 		return nil
 	}
+	// Rebirth declares null for the observation and breaks continuity with
+	// any attempt previously observed in this transport session.
+	d.abandonLifecycleLocked()
 	metrics, err := d.birthMetricsLocked(now)
 	if err == nil {
 		d.bornIn = n.session
@@ -305,11 +308,13 @@ func (n *Node) publishDeviceBirthLocked(d *device, now time.Time) error {
 func (n *Node) publishDevice(d *device, changed []sparkplug.MetricName) {
 	n.pubMu.Lock()
 	defer n.pubMu.Unlock()
+	d.mu.Lock()
 	if n.session == 0 || n.client == nil {
+		d.abandonLifecycleLocked()
+		d.mu.Unlock()
 		return
 	}
 	now := n.now()
-	d.mu.Lock()
 	online, bornIn := d.online, d.bornIn
 	if !online {
 		d.mu.Unlock()
@@ -322,21 +327,30 @@ func (n *Node) publishDevice(d *device, changed []sparkplug.MetricName) {
 		}
 		return
 	}
-	metrics, err := d.metricsLocked(changed, now)
+	metrics, err := d.metricsLocked(changed, now, false)
 	d.mu.Unlock()
 	if err != nil || len(metrics) == 0 {
 		if err != nil {
+			d.mu.Lock()
+			d.abandonLifecycleLocked()
+			d.mu.Unlock()
 			n.log.WithError(err).WithField("device_id", d.id).Warn("DDATA build failed")
 		}
 		return
 	}
 	p, err := sparkplug.DeviceData(d.id, n.seq.Next(), now, n.aliases, metrics)
 	if err != nil {
+		d.mu.Lock()
+		d.abandonLifecycleLocked()
+		d.mu.Unlock()
 		n.log.WithError(err).WithField("device_id", d.id).Warn("DDATA build failed")
 		return
 	}
 	topic, _ := sparkplug.DeviceTopic(n.cfg.GroupID, sparkplug.DDATA, n.cfg.EdgeNodeID, d.id)
 	if err := n.publishLocked(topic, p); err != nil {
+		d.mu.Lock()
+		d.abandonLifecycleLocked()
+		d.mu.Unlock()
 		n.log.WithError(err).WithField("device_id", d.id).Warn("DDATA publish failed")
 	}
 }

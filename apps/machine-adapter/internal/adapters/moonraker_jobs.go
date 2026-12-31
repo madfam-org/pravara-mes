@@ -95,8 +95,26 @@ func (a *MoonrakerAdapter) Snapshot(ctx context.Context) (PrinterSnapshot, error
 	}
 	klippy, _ := st["webhooks"]["state"].(string)
 	snap.Status, snap.JobState = moonrakerStates(klippy, s.PrintState)
+	// The ordinary adapter status can reuse fields from earlier reads.
+	// Lifecycle evidence requires both fields from this exact response.
+	snap.JobObservation = moonrakerJobObservation(klippy, st["print_stats"])
 	snap.Materials = a.loadedMaterials(ctx, s.Filename)
 	return snap, nil
+}
+
+func moonrakerJobObservation(klippy string, stats map[string]interface{}) *PrinterJobObservation {
+	file, hasFile := stats["filename"].(string)
+	raw, hasState := stats["state"].(string)
+	if klippy != "ready" || !hasFile || !hasState {
+		return nil
+	}
+	switch strings.ToLower(raw) {
+	case "standby", "printing", "paused", "complete", "cancelled", "error":
+		status, state := moonrakerStates(klippy, raw)
+		return &PrinterJobObservation{File: file, Status: status, State: state}
+	default:
+		return nil
+	}
 }
 
 // moonrakerStates maps Klippy's webhooks.state and print_stats.state.

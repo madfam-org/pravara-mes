@@ -71,6 +71,10 @@ type DeviceConfig struct {
 	Model         string `mapstructure:"model"`
 	Firmware      string `mapstructure:"firmware"`
 	MaterialSlots int    `mapstructure:"material_slots"`
+	// JobLifecycleObservations enables read-only Moonraker job observations.
+	// Polling records observed edges and may miss transitions between samples.
+	// Off by default and unsupported on other protocols.
+	JobLifecycleObservations bool `mapstructure:"job_lifecycle_observations"`
 	// Capabilities override or extend the fabrication-capabilities derived from the definition.
 	Capabilities map[string]interface{} `mapstructure:"capabilities"`
 }

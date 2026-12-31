@@ -37,6 +37,14 @@ type LoadedMaterial struct {
 	Loaded bool
 }
 
+// PrinterJobObservation is a complete job sample from a single controller read.
+// A nil observation means the adapter cannot attest the file and state together.
+type PrinterJobObservation struct {
+	File   string
+	Status string
+	State  JobState
+}
+
 // PrinterSnapshot is a point-in-time view of a printer used by the edge node.
 type PrinterSnapshot struct {
 	Status    string  // PrinterIdle, PrinterPrinting, ...
@@ -47,6 +55,8 @@ type PrinterSnapshot struct {
 	JobFile   string // file name of the current/last job as the printer reports it
 	Firmware  string // firmware version string when the printer reports one
 	Materials []LoadedMaterial
+
+	JobObservation *PrinterJobObservation
 }
 
 // SnapshotSource is implemented by adapters that can report a PrinterSnapshot.

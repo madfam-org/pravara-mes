@@ -34,6 +34,9 @@ const (
 	MetricCommandError           MetricName = "Command/Error"
 )
 
+// MetricJobLifecycleObservation is an optional JSON string on DDATA.
+const MetricJobLifecycleObservation MetricName = "Job/LifecycleObservation"
+
 // MES-1 §1 motion metrics (Phase 7 amendment). They carry the printer's own
 // axis values unchanged: Klipper's motion_report.live_position (mm, printer
 // coordinates), motion_report.live_velocity (mm/s) and toolhead.homed_axes.
@@ -237,6 +240,7 @@ var fixedDatatypes = map[MetricName]pb.DataType{
 	MetricTempsBed:                 pb.DataType_Double,
 	MetricJobID:                    pb.DataType_String,
 	MetricJobStatus:                pb.DataType_String,
+	MetricJobLifecycleObservation:  pb.DataType_String,
 	MetricCommandLastID:            pb.DataType_String,
 	MetricCommandStatus:            pb.DataType_String,
 	MetricCommandError:             pb.DataType_String,

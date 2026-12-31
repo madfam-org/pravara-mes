@@ -70,6 +70,7 @@ func (n *Node) handleCommand(d *device, payload []byte) {
 
 	n.setCommand(d, cmd.ID, sparkplug.CommandAccepted, "", func() {
 		if cmd.Name == sparkplug.CommandStartJob {
+			d.abandonLifecycleLocked()
 			d.startInFlight = true
 			d.job = jobState{id: jobIDFor(cmd), status: sparkplug.JobQueued}
 		}
@@ -170,10 +171,16 @@ func (n *Node) startJob(d *device, cmd sparkplug.DeviceCommand) error {
 	d.mu.Lock()
 	d.job.file = name
 	d.job.startedAt = n.now()
+	previous, bornIn, epoch := d.lastJobSample, d.bornIn, d.lifecycleEpoch
 	d.mu.Unlock()
 	if err := runner.StartPrint(ctx, name); err != nil {
 		return fmt.Errorf("start: %w", err)
 	}
+	d.mu.Lock()
+	if d.lifecycleEpoch == epoch {
+		d.armLifecycleLocked(cmd, previous, bornIn, n.now(), 2*n.cfg.PollInterval+printerSnapshotTimeout)
+	}
+	d.mu.Unlock()
 	return nil
 }
 

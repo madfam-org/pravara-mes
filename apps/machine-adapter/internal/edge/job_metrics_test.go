@@ -78,7 +78,7 @@ func TestPolledJobStatusCarriesJobIDToHost(t *testing.T) {
 			d.trackJobLocked(snapshot, now, time.Minute, &changed)
 			emit := func(seq uint64, names []sparkplug.MetricName, wantCount int) host.DeviceReport {
 				t.Helper()
-				metrics, err := d.metricsLocked(names, now)
+				metrics, err := d.metricsLocked(names, now, false)
 				if err != nil {
 					t.Fatal(err)
 				}

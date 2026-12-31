@@ -24,6 +24,7 @@ type jobState struct {
 	status          sparkplug.JobStatus
 	cancelRequested bool
 	startedAt       time.Time
+	lifecycle       *lifecycleObserver
 }
 
 func (j jobState) active() bool { return j.id != "" && !j.status.IsTerminal() }
@@ -34,18 +35,20 @@ type device struct {
 	spec  manager.MachineSpec
 	slots int
 
-	mu            sync.Mutex
-	connected     bool
-	online        bool
-	failures      int
-	bornIn        uint64
-	values        map[sparkplug.MetricName]any       // every device metric, nil = null
-	stamps        map[sparkplug.MetricName]time.Time // per-metric source time (motion); else publish time
-	motion        *motionState                       // nil = no Motion/* metrics
-	job           jobState
-	lastCommandID string
-	startInFlight bool
-	wake          chan struct{}
+	mu             sync.Mutex
+	connected      bool
+	online         bool
+	failures       int
+	bornIn         uint64
+	values         map[sparkplug.MetricName]any       // every device metric, nil = null
+	stamps         map[sparkplug.MetricName]time.Time // per-metric source time (motion); else publish time
+	motion         *motionState                       // nil = no Motion/* metrics
+	job            jobState
+	lastJobSample  timedJobSample
+	lifecycleEpoch uint64
+	lastCommandID  string
+	startInFlight  bool
+	wake           chan struct{}
 }
 
 func newDevice(dc DeviceConfig, tenant string, reg *registry.Registry, opts Options, motion MotionConfig) (*device, error) {
@@ -142,6 +145,9 @@ func newDevice(dc DeviceConfig, tenant string, reg *registry.Registry, opts Opti
 	for _, name := range sparkplug.CommandInputMetrics {
 		v[name] = nil
 	}
+	if dc.JobLifecycleObservations && conn == sparkplug.ConnectivityMoonraker {
+		v[sparkplug.MetricJobLifecycleObservation] = nil
+	}
 	return d, nil
 }
 
@@ -152,14 +158,15 @@ func (d *device) birthMetricsLocked(now time.Time) ([]*pb.Payload_Metric, error)
 		names = append(names, name)
 	}
 	sort.Slice(names, func(i, j int) bool { return names[i] < names[j] })
-	return d.metricsLocked(names, now)
+	return d.metricsLocked(names, now, true)
 }
 
 // metricsLocked builds metrics for names from the current values. Caller holds d.mu.
-func (d *device) metricsLocked(names []sparkplug.MetricName, now time.Time) ([]*pb.Payload_Metric, error) {
+func (d *device) metricsLocked(names []sparkplug.MetricName, now time.Time, birth bool) ([]*pb.Payload_Metric, error) {
 	// The host binds a job status to the job ID from the same report.
 	// A changed status still needs its job ID when the ID is unchanged.
-	if slices.Contains(names, sparkplug.MetricJobStatus) && !slices.Contains(names, sparkplug.MetricJobID) {
+	hasJobData := slices.Contains(names, sparkplug.MetricJobStatus) || slices.Contains(names, sparkplug.MetricJobLifecycleObservation)
+	if hasJobData && !slices.Contains(names, sparkplug.MetricJobID) {
 		names = append(slices.Clone(names), sparkplug.MetricJobID)
 	}
 	out := make([]*pb.Payload_Metric, 0, len(names))
@@ -168,7 +175,15 @@ func (d *device) metricsLocked(names []sparkplug.MetricName, now time.Time) ([]*
 		if st, ok := d.stamps[name]; ok {
 			ts = st
 		}
-		m, err := sparkplug.NewContractMetric(name, d.values[name], ts)
+		value := d.values[name]
+		if name == sparkplug.MetricJobLifecycleObservation {
+			if birth {
+				value, ts = nil, now
+			} else if value == nil {
+				continue
+			}
+		}
+		m, err := sparkplug.NewContractMetric(name, value, ts)
 		if err != nil {
 			return nil, err
 		}
@@ -230,6 +245,12 @@ func (d *device) applySnapshotLocked(s adapters.PrinterSnapshot, now time.Time, 
 		d.setLocked(sparkplug.MaterialSlotClassMetric(i), class, &changed)
 		d.setLocked(sparkplug.MaterialSlotLoadedMetric(i), loaded, &changed)
 	}
+	if s.JobObservation == nil {
+		d.clearJobSampleLocked()
+	} else {
+		d.lastJobSample = timedJobSample{observation: s.JobObservation, at: now}
+	}
+	d.observeLifecycleLocked(s.JobObservation, now, &changed)
 	d.trackJobLocked(s, now, startTimeout, &changed)
 	return changed
 }
@@ -310,6 +331,8 @@ func (n *Node) runDevice(ctx context.Context, d *device) {
 	}
 }
 
+const printerSnapshotTimeout = 10 * time.Second
+
 func (n *Node) pollDevice(ctx context.Context, d *device) {
 	d.mu.Lock()
 	connected := d.connected
@@ -327,16 +350,18 @@ func (n *Node) pollDevice(ctx context.Context, d *device) {
 	exec, ok := n.mgr.Executor(d.id)
 	src, isSource := exec.(adapters.SnapshotSource)
 	if !ok || !isSource {
+		n.jobPollGap(d)
 		n.log.WithField("device_id", d.id).Error("connected adapter cannot report status")
 		return
 	}
-	pctx, cancel := context.WithTimeout(ctx, 10*time.Second)
+	pctx, cancel := context.WithTimeout(ctx, printerSnapshotTimeout)
 	snap, err := src.Snapshot(pctx)
 	cancel()
 	if ctx.Err() != nil {
 		return
 	}
 	if err != nil {
+		n.jobPollGap(d)
 		d.mu.Lock()
 		d.failures++
 		lost := d.failures >= n.cfg.OfflineAfter

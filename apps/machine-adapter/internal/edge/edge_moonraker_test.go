@@ -42,6 +42,9 @@ func TestEdgeBirthDataAndStartJobOnMoonraker(t *testing.T) {
 		t.Fatal("NBIRTH lacks Node Control/Rebirth=false")
 	}
 	db, _ := h.waitFor("DBIRTH VORON-01", i, func(m message) bool { return h.is(m, sparkplug.DBIRTH, "VORON-01") })
+	if _, declared := h.value(db, sparkplug.MetricJobLifecycleObservation); declared {
+		t.Fatal("job lifecycle observations must be opt-in")
+	}
 	for _, name := range allDeviceMetrics {
 		if _, ok := h.value(db, name); !ok {
 			t.Errorf("DBIRTH lacks %s", name)
