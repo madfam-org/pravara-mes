@@ -1,30 +1,36 @@
 "use client";
 
-import { useRouter } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { useEffect } from "react";
 import { usePravaraSession } from "@/lib/auth";
 import { Sidebar } from "@/components/sidebar";
 import { MobileNav } from "@/components/mobile-nav";
+import { SessionScreen } from "@/components/session-screen";
 
 export default function ProtectedLayout({
   children,
 }: {
   children: React.ReactNode;
 }) {
-  const { data: session, status } = usePravaraSession();
+  const { data: session, status, problem } = usePravaraSession();
   const router = useRouter();
+  const orders = usePathname() === "/orders";
 
   useEffect(() => {
-    if (status === "unauthenticated") {
+    if (!orders && !problem && status === "unauthenticated") {
       router.replace("/login");
     }
-  }, [status, router]);
+  }, [orders, problem, status, router]);
 
-  if (status === "loading" || !session) {
+  if (!session) {
+    // Stay on Orders for the entire native sign-in. No extra history entry,
+    // user-supplied return path or repeated launch on a failed sign-in.
     return (
-      <div className="flex h-screen items-center justify-center">
-        <div className="h-8 w-8 animate-spin rounded-full border-4 border-primary border-t-transparent" />
-      </div>
+      <SessionScreen
+        destination={orders ? "/orders" : "/dashboard"}
+        problem={problem}
+        pending={!orders || status === "loading"}
+      />
     );
   }
 

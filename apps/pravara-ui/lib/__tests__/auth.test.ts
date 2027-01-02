@@ -46,12 +46,13 @@ describe('usePravaraSession', () => {
     vi.useRealTimers()
   })
 
-  it('returns loading status when auth is loading', () => {
+  it('returns loading status when auth is loading', async () => {
     mockUseJanua.mockReturnValue({ client: signedOutClient })
     mockUseUser.mockReturnValue({ user: null })
     mockUseJanuaAuth.mockReturnValue({ isAuthenticated: false, isLoading: true })
 
     const { result } = renderHook(() => usePravaraSession())
+    await act(async () => { await Promise.resolve() })
     expect(result.current.status).toBe('loading')
     expect(result.current.data).toBeNull()
   })
@@ -91,12 +92,17 @@ describe('usePravaraSession', () => {
     mockUseJanuaAuth.mockReturnValue({ isAuthenticated: true, isLoading: false })
     rerender()
     expect(result.current.status).toBe('authenticated')
+
+    mockUseUser.mockReturnValue({ user: null })
+    mockUseJanuaAuth.mockReturnValue({ isAuthenticated: false, isLoading: false })
+    rerender()
+    expect(result.current).toEqual({ data: null, status: 'unauthenticated' })
   })
 
   it('returns unauthenticated when the stored token does not resolve', async () => {
     const client = {
       getAccessToken: async () => 'expired-token',
-      auth: { getCurrentUser: async () => { throw new Error('401') } },
+      auth: { getCurrentUser: vi.fn().mockRejectedValue({ statusCode: 401 }) },
     }
     mockUseJanua.mockReturnValue({ client })
     mockUseUser.mockReturnValue({ user: null })
@@ -104,6 +110,44 @@ describe('usePravaraSession', () => {
 
     const { result } = renderHook(() => usePravaraSession())
     await waitFor(() => expect(result.current.status).toBe('unauthenticated'))
+    expect(result.current.problem).toBeUndefined()
+  })
+
+  it.each([
+    [403, 'denied'],
+    [503, 'unavailable'],
+    [undefined, 'unavailable'],
+  ])('distinguishes a failed check (%s) from a missing session', async (statusCode, problem) => {
+    const client = {
+      getAccessToken: async () => 'stored-token',
+      auth: { getCurrentUser: vi.fn().mockRejectedValue({ statusCode }) },
+    }
+    mockUseJanua.mockReturnValue({ client })
+    mockUseUser.mockReturnValue({ user: null })
+    mockUseJanuaAuth.mockReturnValue({ isAuthenticated: false, isLoading: false })
+
+    const { result } = renderHook(() => usePravaraSession())
+    await waitFor(() => expect(result.current.problem).toBe(problem))
+    expect(result.current.data).toBeNull()
+  })
+
+  it('times out a stalled check once and ignores a late signed-out result', async () => {
+    vi.useFakeTimers()
+    let finish: (value: null) => void = () => {}
+    const client = {
+      getAccessToken: async () => 'stored-token',
+      auth: { getCurrentUser: vi.fn(() => new Promise((resolve) => { finish = resolve })) },
+    }
+    mockUseJanua.mockReturnValue({ client })
+    mockUseUser.mockReturnValue({ user: null })
+    mockUseJanuaAuth.mockReturnValue({ isAuthenticated: false, isLoading: false })
+
+    const { result } = renderHook(() => [usePravaraSession(), usePravaraSession()])
+    await act(async () => { await vi.advanceTimersByTimeAsync(15_000) })
+    expect(client.auth.getCurrentUser).toHaveBeenCalledTimes(1)
+    expect(result.current.map((session) => session.problem)).toEqual(['unavailable', 'unavailable'])
+    await act(async () => { finish(null) })
+    expect(result.current[0].problem).toBe('unavailable')
   })
 
   it('stops waiting when the provider never follows a resolved token', async () => {
@@ -121,6 +165,7 @@ describe('usePravaraSession', () => {
     expect(result.current.status).toBe('loading')
     await act(async () => { await vi.advanceTimersByTimeAsync(5000) })
     expect(result.current.status).toBe('unauthenticated')
+    expect(result.current.problem).toBe('unavailable')
   })
 
   it('returns authenticated session with user data', () => {

@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useMemo } from "react";
-import { usePravaraSession } from "@/lib/auth";
+import { usePravaraSession, usePravaraSignOut } from "@/lib/auth";
 import { useQuery } from "@tanstack/react-query";
 import { Plus, Search, MoreVertical, Edit, Trash } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -21,7 +21,7 @@ import {
 } from "@/components/filter-popover";
 import { ViewToggle, type ViewMode } from "@/components/view-toggle";
 import { DataTable } from "@/components/data-table";
-import { ordersAPI, type Order, type OrderStatus } from "@/lib/api";
+import { ApiError, ordersAPI, type Order, type OrderStatus } from "@/lib/api";
 import { formatDate } from "@/lib/utils";
 import { OrderDialog } from "@/components/dialogs/order-dialog";
 import { ConfirmDialog } from "@/components/dialogs/confirm-dialog";
@@ -74,7 +74,98 @@ const priorityLabels: Record<number, string> = {
 
 export default function OrdersPage() {
   const { data: session } = usePravaraSession();
-  const token = (session?.user as any)?.accessToken;
+  const signOut = usePravaraSignOut();
+  const token = session?.accessToken;
+  const { data, error, isFetching, isFetchedAfterMount, refetch } = useQuery({
+    queryKey: ["orders", "list", session?.user.tenantId, session?.user.id],
+    enabled: !!token,
+    retry: false,
+    networkMode: "always",
+    staleTime: 0,
+    gcTime: 0,
+    queryFn: async ({ signal }) => {
+      if (!token) throw new ApiError(401, "Sign in required");
+      const controller = new AbortController();
+      const cancel = () => controller.abort();
+      const timer = setTimeout(cancel, 15_000);
+      signal.addEventListener("abort", cancel);
+      try {
+        const response = await ordersAPI.list(token, undefined, controller.signal);
+        // The API encodes an empty slice as null when there are no rows.
+        if (response?.data === null && response.total === 0) return [];
+        if (
+          !Array.isArray(response?.data) ||
+          (response.data.length === 0 && response.total !== 0) ||
+          response.data.some((order) => !order?.id)
+        ) {
+          throw new Error("Invalid order list");
+        }
+        return response.data;
+      } finally {
+        clearTimeout(timer);
+        signal.removeEventListener("abort", cancel);
+      }
+    },
+  });
+
+  if (!token || error) {
+    const status = !token ? 401 : error instanceof ApiError ? error.status : undefined;
+    return (
+      <Card>
+        <CardHeader>
+          <h1 className="text-2xl font-bold">Orders</h1>
+        </CardHeader>
+        <CardContent className="space-y-4">
+          <p role="alert">
+            {status === 401
+              ? "Your session has expired. Sign in again to view orders."
+              : status === 403
+                ? "This account does not have access to orders."
+                : "Orders could not be loaded. Check your connection and try again."}
+          </p>
+          {status === 401 || status === 403 ? (
+            <Button size="lg" onClick={() => void signOut({ callbackUrl: "/orders" })}>
+              Sign out and sign in again
+            </Button>
+          ) : (
+            <Button size="lg" disabled={isFetching} onClick={() => void refetch()}>
+              Try again
+            </Button>
+          )}
+        </CardContent>
+      </Card>
+    );
+  }
+
+  // Do not show cached rows or offer edits until this visit's read succeeds.
+  if (!data || !isFetchedAfterMount) {
+    return (
+      <div className="space-y-6">
+        <h1 className="text-3xl font-bold">Orders</h1>
+        <p role="status" className="text-muted-foreground">Loading orders…</p>
+        <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3" aria-hidden="true">
+          {[...Array(6)].map((_, i) => (
+            <Card key={i} className="motion-safe:animate-pulse">
+              <CardHeader>
+                <div className="h-5 w-32 rounded bg-muted" />
+              </CardHeader>
+              <CardContent>
+                <div className="space-y-2">
+                  <div className="h-4 w-full rounded bg-muted" />
+                  <div className="h-4 w-2/3 rounded bg-muted" />
+                </div>
+              </CardContent>
+            </Card>
+          ))}
+        </div>
+      </div>
+    );
+  }
+
+  return <OrdersView orders={data} token={token} />;
+}
+
+function OrdersView({ orders, token }: { orders: Order[]; token: string }) {
   const [dialogOpen, setDialogOpen] = useState(false);
   const [selectedOrder, setSelectedOrder] = useState<Order | undefined>();
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
@@ -88,14 +179,6 @@ export default function OrdersPage() {
   const [filters, setFilters] = useState<FilterState>({});
 
   const deleteMutation = useDeleteOrder();
-
-  const { data, isLoading } = useQuery({
-    queryKey: ["orders"],
-    queryFn: () => ordersAPI.list(token),
-    enabled: !!token,
-  });
-
-  const orders = data?.data || [];
 
   // Generate filter groups with counts
   const filterGroups: FilterGroup[] = useMemo(() => {
@@ -280,7 +363,6 @@ export default function OrdersPage() {
     <DataTable
       columns={columns}
       data={filteredOrders}
-      isLoading={isLoading}
       emptyMessage={orders.length === 0 ? "No orders yet" : "No matching orders"}
     />
   );
@@ -325,23 +407,7 @@ export default function OrdersPage() {
         onChange={setFilters}
       />
 
-      {isLoading && view === "grid" ? (
-        <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
-          {[...Array(6)].map((_, i) => (
-            <Card key={i} className="animate-pulse">
-              <CardHeader>
-                <div className="h-5 w-32 rounded bg-muted" />
-              </CardHeader>
-              <CardContent>
-                <div className="space-y-2">
-                  <div className="h-4 w-full rounded bg-muted" />
-                  <div className="h-4 w-2/3 rounded bg-muted" />
-                </div>
-              </CardContent>
-            </Card>
-          ))}
-        </div>
-      ) : filteredOrders.length === 0 && view === "grid" ? (
+      {filteredOrders.length === 0 && view === "grid" ? (
         <Card>
           <CardContent className="flex flex-col items-center justify-center py-12">
             <Search className="h-12 w-12 text-muted-foreground" />

@@ -78,17 +78,21 @@ export interface PravaraSession {
  *   pending   not answered yet
  *   none      no stored token, or it did not resolve to a user
  *   user      it resolved to a user; the provider's own state follows
- *   stale     it resolved to a user but the provider never followed
- *             (PROVIDER_GRACE_MS), so stop waiting
+ *   ready     the provider confirmed the session; it now handles sign-out
+ *   denied    the identity service refused access
+ *   unavailable   a check failed or the provider never caught up
  *
  * One probe per page load, shared by every usePravaraSession() caller.
  */
-type ProbeState = "pending" | "none" | "user" | "stale";
+export type SessionProblem = "denied" | "unavailable";
+type ProbeState = "pending" | "none" | "user" | "ready" | SessionProblem;
 
 const PROVIDER_GRACE_MS = 5000;
+const PROBE_TIMEOUT_MS = 15000;
 
 let probeState: ProbeState = "pending";
 let probeStarted = false;
+let probeTimer: ReturnType<typeof setTimeout> | undefined;
 const probeListeners = new Set<() => void>();
 
 function setProbeState(next: ProbeState) {
@@ -111,24 +115,34 @@ interface ProbeClient {
 function startProbe(client: ProbeClient | null | undefined) {
   if (probeStarted) return;
   probeStarted = true;
+  if (!client) return setProbeState("unavailable");
+  probeTimer = setTimeout(() => setProbeState("unavailable"), PROBE_TIMEOUT_MS);
   (async () => {
     try {
-      const token = await client?.getAccessToken?.();
+      const token = await client.getAccessToken?.();
+      if (probeState !== "pending") return;
       if (!token) return setProbeState("none");
-      const user = await client?.auth?.getCurrentUser?.();
+      const user = await client.auth?.getCurrentUser?.();
+      if (probeState !== "pending") return;
       if (!user) return setProbeState("none");
       setProbeState("user");
-      setTimeout(() => {
-        if (probeState === "user") setProbeState("stale");
-      }, PROVIDER_GRACE_MS);
-    } catch {
-      setProbeState("none");
+    } catch (error) {
+      if (probeState !== "pending") return;
+      const status = (error as { statusCode?: number } | null)?.statusCode;
+      if (status === 401) return setProbeState("none");
+      setProbeState(status === 403 ? "denied" : "unavailable");
+    } finally {
+      clearTimeout(probeTimer);
+      if (probeState === "user") {
+        probeTimer = setTimeout(() => setProbeState("unavailable"), PROVIDER_GRACE_MS);
+      }
     }
   })();
 }
 
 /** Test hook: forget the probe so the next render starts a new one. */
 export function resetSessionProbeForTests() {
+  clearTimeout(probeTimer);
   probeState = "pending";
   probeStarted = false;
 }
@@ -160,6 +174,7 @@ export function currentAccessToken(fallback?: string | null): string {
 export function usePravaraSession(): {
   data: PravaraSession | null;
   status: "loading" | "authenticated" | "unauthenticated";
+  problem?: SessionProblem;
 } {
   const janua = useJanua();
   const { user: januaUser } = useUser();
@@ -170,16 +185,27 @@ export function usePravaraSession(): {
     () => "pending" as ProbeState
   );
 
+  const signedIn = !isLoading && isAuthenticated && !!januaUser;
   useEffect(() => {
+    if (signedIn) {
+      clearTimeout(probeTimer);
+      probeStarted = true;
+      if (probeState !== "ready") setProbeState("ready");
+      return;
+    }
     startProbe(janua.client as ProbeClient | null | undefined);
-  }, [janua.client]);
+  }, [janua.client, signedIn]);
+
+  if (!signedIn && (probe === "denied" || probe === "unavailable")) {
+    return { data: null, status: "unauthenticated", problem: probe };
+  }
 
   if (isLoading) {
     return { data: null, status: "loading" };
   }
 
   if (!isAuthenticated || !januaUser) {
-    // Signed out only once the probe says so (or the provider never caught up).
+    // Wait for a definitive answer before rendering the credential form.
     if (probe === "pending" || probe === "user") {
       return { data: null, status: "loading" };
     }

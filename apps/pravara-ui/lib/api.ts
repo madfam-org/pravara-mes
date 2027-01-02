@@ -4,6 +4,12 @@ type FetchOptions = RequestInit & {
   token?: string;
 };
 
+export class ApiError extends Error {
+  constructor(readonly status: number, message: string) {
+    super(message);
+  }
+}
+
 async function fetchAPI<T>(
   endpoint: string,
   options: FetchOptions = {}
@@ -23,7 +29,7 @@ async function fetchAPI<T>(
 
   if (!response.ok) {
     const error = await response.json().catch(() => ({}));
-    throw new Error(error.message || `HTTP error ${response.status}`);
+    throw new ApiError(response.status, error?.message || `HTTP error ${response.status}`);
   }
 
   return response.json();
@@ -31,10 +37,10 @@ async function fetchAPI<T>(
 
 // Orders API
 export const ordersAPI = {
-  list: (token: string, params?: URLSearchParams) =>
+  list: (token: string, params?: URLSearchParams, signal?: AbortSignal) =>
     fetchAPI<ListResponse<Order>>(
       `/v1/orders${params ? `?${params}` : ""}`,
-      { token }
+      { token, signal }
     ),
 
   get: (token: string, id: string) =>
